@@ -53,7 +53,7 @@ export function fetchers(todayIso, startIso, endExIso) {
     hrzones: metric(`hrzones2:${startIso}:${todayIso}`, async () =>
       normalizeHrZones(await dailyRollup('time-in-heart-rate-zone', startIso, endExIso), startIso, todayIso)),
 
-    bodyfat: metric(`bodyfat:${startIso}:${todayIso}`, async () => {
+    bodyfat: metric(`bodyfat2:${startIso}:${todayIso}`, async () => {
       const startUtc = parseIso(startIso).toISOString();
       const endUtc = parseIso(endExIso).toISOString();
       const filters = timeFilters('body-fat', 'sample_time.physical_time', startUtc, endUtc);
@@ -61,7 +61,7 @@ export function fetchers(todayIso, startIso, endExIso) {
       return normalizeBodyFat(points, startIso, todayIso);
     }),
 
-    sleep: metric(`sleep:${startIso}:${todayIso}`, async () => {
+    sleep: metric(`sleep2:${startIso}:${todayIso}`, async () => {
       const startUtc = parseIso(startIso).toISOString();
       const endUtc = parseIso(endExIso).toISOString();
       const filters = [
@@ -73,7 +73,7 @@ export function fetchers(todayIso, startIso, endExIso) {
       return normalizeSleep(points, startIso, todayIso);
     }),
 
-    weight: metric(`weight:${startIso}:${todayIso}`, async () => {
+    weight: metric(`weight2:${startIso}:${todayIso}`, async () => {
       const startUtc = parseIso(startIso).toISOString();
       const endUtc = parseIso(endExIso).toISOString();
       const filters = timeFilters('weight', 'sample_time.physical_time', startUtc, endUtc);

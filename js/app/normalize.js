@@ -37,8 +37,16 @@ export function normalizeSleep(points, startIso, endIso) {
     let date = civilToIso(iv.civilEndTime);
     if (!date && iv.endTime) date = isoDate(new Date(iv.endTime));
     if (!date || date < startIso || date > endIso) continue;
-    const day = days.get(date) || { deep: 0, light: 0, rem: 0, awake: 0, asleep: 0, inPeriod: 0 };
     const sum = s.summary || {};
+    const nap = !!(s.metadata && s.metadata.nap);
+    const day = days.get(date) || { deep: 0, light: 0, rem: 0, awake: 0, asleep: 0, inPeriod: 0, napMin: 0 };
+    if (nap) {
+      // naps are listed (hypnogram/schedule) but not added to the night's
+      // sleep total, stages or efficiency
+      day.napMin += Number(sum.minutesAsleep || 0);
+      days.set(date, day);
+    }
+  if (!nap) {
     for (const st of sum.stagesSummary || []) {
       const key = STAGE_MAP[String(st.type || '').toUpperCase()];
       if (key) day[key] += Number(st.minutes || 0);
@@ -46,6 +54,7 @@ export function normalizeSleep(points, startIso, endIso) {
     day.asleep += Number(sum.minutesAsleep || 0);
     day.inPeriod += Number(sum.minutesInSleepPeriod || 0) || (Number(sum.minutesAsleep || 0) + Number(sum.minutesAwake || 0));
     days.set(date, day);
+  }
 
     if (iv.startTime && iv.endTime) {
       const segments = (s.stages || [])
@@ -60,6 +69,7 @@ export function normalizeSleep(points, startIso, endIso) {
         startMs: new Date(iv.startTime).getTime(),
         endMs: new Date(iv.endTime).getTime(),
         tzOffsetMin: intervalOffsetMin(iv), // null → charts fall back to the browser's zone
+        nap,
         segments,
       });
     }
@@ -67,8 +77,21 @@ export function normalizeSleep(points, startIso, endIso) {
   sessions.sort((a, b) => (a.dateIso + a.startMs < b.dateIso + b.startMs ? -1 : 1));
   const dayList = [...days.entries()]
     .map(([date, d]) => ({ date, ...d }))
+    .filter((d) => d.asleep > 0 || d.inPeriod > 0) // a nap-only day has no night to show
     .sort((a, b) => (a.date < b.date ? -1 : 1));
   return { days: dayList, sessions };
+}
+
+// A sample's day is its civil (wall-clock) date where it was taken; without
+// one, the local date of its physical time (not the UTC date).
+const sampleDate = (st) => (st.civilTime ? civilToIso(st.civilTime) : null)
+  || (st.physicalTime ? isoDate(new Date(st.physicalTime)) : null);
+// The API lists newest first, so "last write wins" kept the EARLIEST reading
+// of a day. Keep the reading with the latest time instead.
+function keepLatest(byDate, date, st, value) {
+  const t = Date.parse(st.physicalTime || '') || 0;
+  const prev = byDate.get(date);
+  if (!prev || t >= prev.t) byDate.set(date, { t, value });
 }
 
 export function normalizeWeight(points, startIso, endIso) {
@@ -77,13 +100,12 @@ export function normalizeWeight(points, startIso, endIso) {
     const w = p.weight || unionOf(p);
     if (!w || w.weightGrams == null) continue;
     const st = w.sampleTime || {};
-    let date = st.civilTime ? civilToIso(st.civilTime) : null;
-    if (!date && st.physicalTime) date = st.physicalTime.slice(0, 10);
+    const date = sampleDate(st);
     if (!date || date < startIso || date > endIso) continue;
-    byDate.set(date, Number(w.weightGrams) / 1000); // last log per day wins
+    keepLatest(byDate, date, st, Number(w.weightGrams) / 1000);
   }
   return [...byDate.entries()]
-    .map(([date, value]) => ({ date, value }))
+    .map(([date, r]) => ({ date, value: r.value }))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
@@ -95,13 +117,12 @@ export function normalizeBodyFat(points, startIso, endIso) {
     const pct = f.percentage ?? f.bodyFatPercentage ?? f.percent;
     if (pct == null || Number.isNaN(Number(pct))) continue;
     const st = f.sampleTime || {};
-    let date = st.civilTime ? civilToIso(st.civilTime) : null;
-    if (!date && st.physicalTime) date = st.physicalTime.slice(0, 10);
+    const date = sampleDate(st);
     if (!date || date < startIso || date > endIso) continue;
-    byDate.set(date, Number(pct)); // last log per day wins
+    keepLatest(byDate, date, st, Number(pct));
   }
   return [...byDate.entries()]
-    .map(([date, value]) => ({ date, value }))
+    .map(([date, r]) => ({ date, value: r.value }))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 

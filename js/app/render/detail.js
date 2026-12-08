@@ -114,7 +114,7 @@ export function buildMetricDetail(body, key) {
         const r = byDate.get(d);
         return { date: d, parts: r ? { deep: r.deep, light: r.light, rem: r.rem, awake: r.awake } : {} };
       }),
-      series: seriesDef, fmt: hm, height: 300,
+      series: seriesDef, fmt: hm, height: 300, hoursAxis: true,
       onBarClick: (i) => {
         if (nightDates.includes(axis[i])) {
           state.sleepNight = axis[i];

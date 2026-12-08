@@ -1,13 +1,15 @@
 import { E, M, frame, drawYAxis, xTickIndexes, roundedTopBar, emptyNote, makeTip, tipTitle, tipRow, shortDate, longDate, yScale } from './core.js';
 
 // data: [{date, parts: {key: minutes}}]; series: [{key, name, color}] bottom→top
-export function stackedColumns(container, { data, series, height = 230, fmt, unit = '', titleFmt = longDate, onBarClick }) {
+// hoursAxis: values are minutes; put ticks on whole hours ("4h", "8h") —
+// "16h 40m" ticks overflow the axis margin and land on odd values.
+export function stackedColumns(container, { data, series, height = 230, fmt, unit = '', titleFmt = longDate, onBarClick, hoursAxis = false }) {
   const totals = data.map((d) => series.reduce((s, sd) => s + (d.parts[sd.key] || 0), 0));
   if (!totals.some((t) => t > 0)) return emptyNote(container);
   const { svg, pw, ph } = frame(container, height);
   const tip = makeTip(container);
-  const scale = yScale(totals, { zeroBase: true });
-  drawYAxis(svg, scale, ph, pw, fmt);
+  const scale = hoursAxis ? hourScale(Math.max(...totals)) : yScale(totals, { zeroBase: true });
+  drawYAxis(svg, scale, ph, pw, hoursAxis ? (v) => `${Math.round(v / 60)}h` : fmt);
 
   const n = data.length;
   const band = pw / n;
@@ -81,4 +83,14 @@ export function stackedColumns(container, { data, series, height = 230, fmt, uni
     hit.addEventListener('focus', show);
     hit.addEventListener('blur', hide);
   }
+}
+
+// 0 … max minutes in whole-hour steps (1, 2, 3, 4, 6 or 12 h), at most 5 ticks
+function hourScale(maxMin) {
+  const hrs = Math.max(1, maxMin / 60);
+  const stepH = [1, 2, 3, 4, 6, 12].find((h) => hrs / h <= 4) || 24;
+  const hi = Math.ceil(hrs / stepH) * stepH * 60;
+  const ticks = [];
+  for (let t = 0; t <= hi; t += stepH * 60) ticks.push(t);
+  return { lo: 0, hi, ticks };
 }

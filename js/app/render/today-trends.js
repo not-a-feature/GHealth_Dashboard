@@ -92,7 +92,7 @@ export function renderTrends() {
       sub: 'minutes per night — tap a night for its hypnogram',
       legendItems: seriesDef,
       render: (b) => Charts.stackedColumns(b, {
-        data, series: seriesDef, fmt: hm,
+        data, series: seriesDef, fmt: hm, hoursAxis: true,
         onBarClick: (i) => { state.sleepNight = axis[i]; goDetail('sleep'); },
       }),
       table: () => ({

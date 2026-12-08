@@ -242,6 +242,8 @@ export function normalizeExercise(points, startIso, endExIso) {
       azm: ms.activeZoneMinutes != null ? Number(ms.activeZoneMinutes) : null,
       elevM: ms.elevationGainMillimeters != null ? Number(ms.elevationGainMillimeters) / 1000 : null,
       paceSecPerKm: ms.averagePaceSecondsPerMeter != null ? Number(ms.averagePaceSecondsPerMeter) * 1000 : null,
+      // false = recorded without GPS (distance from steps); null = not stated
+      hasGps: ex.exerciseMetadata && typeof ex.exerciseMetadata.hasGps === 'boolean' ? ex.exerciseMetadata.hasGps : null,
     });
   }
   return out.sort((a, b) => ((b.dateIso + (b.timeStr || '')) < (a.dateIso + (a.timeStr || '')) ? -1 : 1));

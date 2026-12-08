@@ -91,7 +91,7 @@ export function fetchers(todayIso, startIso, endExIso) {
       return normalizeWeight(points, startIso, todayIso);
     }),
 
-    exercise: metric(`exercise2:${startIso}:${todayIso}`, async () => {
+    exercise: metric(`exercise3:${startIso}:${todayIso}`, async () => {
       const startUtc = padUtc(startIso, -1);
       const endUtc = padUtc(endExIso, 1);
       const filters = [

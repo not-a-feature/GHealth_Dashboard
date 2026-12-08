@@ -113,7 +113,7 @@ const downsample = (arr, cap) => {
 async function fetchWorkoutRoute(w) {
   if (state.demo) return demoRoute(w);
   if (!w.id) throw new Error('no track reference on this activity');
-  return cached(`wotcx3:${w.id}`, 7 * 24 * 3600 * 1000, async () => {
+  return cached(`wotcx4:${w.id}`, 7 * 24 * 3600 * 1000, async () => {
     const body = await gh(
       `/v4/users/me/dataTypes/exercise/dataPoints/${encodeURIComponent(w.id)}:exportExerciseTcx`,
     );
@@ -255,10 +255,15 @@ export function showWorkoutPage(key) {
     elev.setHidden(true);
     fetchWorkoutRoute(w).then(({ points, samples }) => {
       if (!map.box.isConnected) return;
+      map.setHidden(false);
       if (points.length >= 2) {
-        map.setHidden(false);
         paint(map, (b) => Charts.routeMap(b, { points, color: 'var(--c-steps)' }));
-      } else map.remove();
+      } else {
+        // say why instead of silently dropping the section
+        paint(map, (b) => Charts.emptyNote(b, w.hasGps === false
+          ? 'No GPS route: this activity was recorded without GPS (distance is estimated from steps).'
+          : 'No GPS route: Google returned no location points for this activity.'));
+      }
 
       const splits = paceSplits(samples, U.splitM());
       if (splits.length) {
@@ -290,11 +295,11 @@ export function showWorkoutPage(key) {
       elev.remove();
       // 403 = the token predates the location scope — data may well exist,
       // so ask for a re-consent instead of silently hiding the card.
+      map.setHidden(false);
       if (e.status === 403) {
-        map.setHidden(false);
         paint(map, (b) => Charts.emptyNote(b, 'GPS routes need the location permission — please sign out and sign in again to grant it.'));
       } else {
-        map.remove();
+        paint(map, (b) => Charts.emptyNote(b, `Couldn't load the GPS route (${String((e && e.message) || e)}).`));
       }
     });
   }

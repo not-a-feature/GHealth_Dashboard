@@ -190,8 +190,8 @@ export function route() {
   const m = location.hash.match(/^#m\/(\w+)$/);
   const key = m && m[1];
   if (key && (key === 'sleep' || METRIC_DETAILS[key])) return showDetailPage(key);
-  const wm = location.hash.match(/^#w\/(\d+)$/);
-  if (wm && state.data.exercise && state.data.exercise.ok) return showWorkoutPage(Number(wm[1]));
+  const wm = location.hash.match(/^#w\/(.+)$/);
+  if (wm && state.data.exercise && state.data.exercise.ok) return showWorkoutPage(decodeURIComponent(wm[1]));
   if (wm && isPending(state.data.exercise)) return; // workouts still loading — stay put, route() re-runs when they land
   state.currentDetail = null;
   state.currentWorkout = null;

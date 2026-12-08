@@ -43,11 +43,19 @@ const paceFmt = (secPerKm) => {
 };
 const distFmt = (km, dec = 2) => (km != null ? Charts.fmtNum(U.dist(km), dec) + ' ' + U.distUnit() : null);
 
-// ---------- workout detail page (#w/<index>) ----------
-export function goWorkout(i) {
+// ---------- workout detail page (#w/<record id>, or #w/<index> without one) ----------
+// Links use the data point's ID so a bookmarked or reloaded page still shows
+// the same workout after new ones are added (a list index shifts).
+export function goWorkout(key) {
   navFlag.internal = true;
-  location.hash = 'w/' + i;
+  location.hash = 'w/' + encodeURIComponent(key);
 }
+const findWorkout = (list, key) => {
+  const k = String(key);
+  const byId = list.findIndex((w) => w.id != null && String(w.id) === k);
+  if (byId >= 0) return list[byId];
+  return /^\d+$/.test(k) ? list[Number(k)] : null;
+};
 
 // Heart rate during one activity, bucketed per minute of the workout.
 async function fetchWorkoutHr(w) {
@@ -171,12 +179,12 @@ function paceSplits(samples, unitM = 1000) {
   return out.filter((r) => Number.isFinite(r.secPerKm) && r.secPerKm > 0);
 }
 
-export function showWorkoutPage(i) {
+export function showWorkoutPage(key) {
   const D = state.data;
-  const w = D && D.exercise && D.exercise.ok && D.exercise.v[i];
+  const w = D && D.exercise && D.exercise.ok && findWorkout(D.exercise.v, key);
   if (!w) { location.hash = ''; return; }
   state.currentDetail = null;
-  state.currentWorkout = i;
+  state.currentWorkout = key;
   show('view-detail');
   $('#detail-title').textContent = `${woIcon(w.name)} ${w.name}`;
   $('#detail-sub').textContent = `${Charts.longDate(w.dateIso)}${w.timeStr ? ' · ' + w.timeStr : ''}`;
@@ -399,7 +407,7 @@ export function renderWorkouts() {
     if (w.kcal != null) metric(Charts.fmtNum(w.kcal), 'kcal');
     if (w.avgHr != null) metric(Charts.fmtNum(w.avgHr), 'bpm');
     row.appendChild(right);
-    row.addEventListener('click', () => goWorkout(all.indexOf(w)));
+    row.addEventListener('click', () => goWorkout(w.id != null ? w.id : all.indexOf(w)));
     wrap.appendChild(row);
   }
   if (shown.length > visible.length) {

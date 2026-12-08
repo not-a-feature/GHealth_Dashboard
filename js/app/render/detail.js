@@ -1,4 +1,5 @@
 import { Charts } from '../../charts/index.js';
+import { offsetMin, toWall } from '../../charts/wallclock.js';
 import { $, hm } from '../util.js';
 import { show } from '../ui.js';
 import { state, isPending } from '../state.js';
@@ -61,7 +62,17 @@ export function buildMetricDetail(body, key) {
       ? state.sleepNight
       : nightDates[nightDates.length - 1];
     if (selDate) {
-      const nights = sessions.filter((s) => s.dateIso === selDate && s.segments.length);
+      // shift each session into the wall-clock time where it was recorded
+      const nights = sessions
+        .filter((s) => s.dateIso === selDate && s.segments.length)
+        .map((s) => {
+          const off = offsetMin(s);
+          return {
+            startMs: toWall(s.startMs, off),
+            endMs: toWall(s.endMs, off),
+            segments: s.segments.map((g) => ({ ...g, startMs: toWall(g.startMs, off), endMs: toWall(g.endMs, off) })),
+          };
+        });
       const startMs = Math.min(...nights.map((s) => s.startMs));
       const endMs = Math.max(...nights.map((s) => s.endMs));
       const segments = nights.flatMap((s) => s.segments);

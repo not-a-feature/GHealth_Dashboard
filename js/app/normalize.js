@@ -7,6 +7,26 @@ const STAGE_MAP = {
   ASLEEP: 'light', // classic (no-stages) logs: count plain sleep as light
 };
 
+// A CivilDateTime ({date, time}) read as if it were UTC — i.e. the local wall
+// clock at the place it was recorded, in epoch-ms form.
+const civilWallMs = (c) => {
+  if (!c || !c.date || !c.time || !c.date.year) return null;
+  const d = c.date, t = c.time;
+  return Date.UTC(d.year, d.month - 1, d.day, t.hours || 0, t.minutes || 0, t.seconds || 0);
+};
+
+// UTC offset (minutes) where a session was recorded: local wall clock minus
+// the physical instant. Rounded to 15 min (every real zone is a multiple).
+function intervalOffsetMin(iv) {
+  for (const [civ, phys] of [[iv.civilEndTime, iv.endTime], [iv.civilStartTime, iv.startTime]]) {
+    const wall = civilWallMs(civ);
+    if (wall == null || !phys) continue;
+    const off = (wall - new Date(phys).getTime()) / 60000;
+    if (Number.isFinite(off) && Math.abs(off) <= 14 * 60) return Math.round(off / 15) * 15;
+  }
+  return null;
+}
+
 export function normalizeSleep(points, startIso, endIso) {
   const days = new Map(); // date -> {deep,light,rem,awake, asleep, inPeriod}
   const sessions = []; // every session keeps its raw stage segments for the hypnogram
@@ -39,6 +59,7 @@ export function normalizeSleep(points, startIso, endIso) {
         dateIso: date,
         startMs: new Date(iv.startTime).getTime(),
         endMs: new Date(iv.endTime).getTime(),
+        tzOffsetMin: intervalOffsetMin(iv), // null → charts fall back to the browser's zone
         segments,
       });
     }

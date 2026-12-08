@@ -1,6 +1,8 @@
 import { E, M, frame, emptyNote, makeTip, tipTitle, tipRow, shortDate, longDate } from './core.js';
+import { offsetMin, toWall, wallClock } from './wallclock.js';
 
-const clock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+// clock time at the place the session was recorded (see wallclock.js)
+const clock = (s, ms) => wallClock(toWall(ms, offsetMin(s)));
 const hourLabel = (h) => `${String(((Math.round(h) % 24) + 24) % 24).padStart(2, '0')}:00`;
 const durLabel = (min) => {
   const h = Math.floor(min / 60), m = Math.round(min % 60);
@@ -18,10 +20,15 @@ export function sleepSchedule(container, { sessions, height = 240, color }) {
   const { svg, pw, ph } = frame(container, height);
   const tip = makeTip(container);
 
-  // hours relative to noon the day before the night's date
+  // hours since MIDNIGHT starting the day before the night's date (so noon
+  // the evening before = 12, midnight = 24, 7 am = 31; hourLabel(h) prints
+  // h mod 24), both in the session's own wall-clock time — a night in another
+  // time zone still sits at the hours the clock there showed. (This used to
+  // anchor at noon, which shifted every label by 12 h and dropped nights that
+  // began before midnight via the 12..44 filter below.)
   const rel = (s, ms) => {
-    const anchor = new Date(s.dateIso + 'T12:00:00').getTime() - 86400000;
-    return (ms - anchor) / 3600000;
+    const anchor = Date.parse(s.dateIso + 'T00:00:00Z') - 86400000;
+    return (toWall(ms, offsetMin(s)) - anchor) / 3600000;
   };
   const bars = ses.map((s) => ({ s, y0: rel(s, s.startMs), y1: rel(s, s.endMs) }))
     .filter((b) => b.y0 >= 12 && b.y1 <= 44); // drop nonsense timestamps
@@ -54,13 +61,13 @@ export function sleepSchedule(container, { sessions, height = 240, color }) {
     const rect = E('rect', {
       x, y, width: barW, height: hgt, rx: r,
       style: `fill:${color || 'var(--sleep-light)'}`, class: 'bar-hit', tabindex: 0,
-      'aria-label': `${longDate(b.s.dateIso)}: asleep ${clock(b.s.startMs)} to ${clock(b.s.endMs)}`,
+      'aria-label': `${longDate(b.s.dateIso)}: asleep ${clock(b.s, b.s.startMs)} to ${clock(b.s, b.s.endMs)}`,
     }, svg);
     const show = () => {
       rect.classList.add('lift');
       tip.show(x + barW / 2, y, (el) => {
         tipTitle(el, longDate(b.s.dateIso));
-        tipRow(el, { color: color || 'var(--sleep-light)', value: `${clock(b.s.startMs)} – ${clock(b.s.endMs)}` });
+        tipRow(el, { color: color || 'var(--sleep-light)', value: `${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)}` });
         tipRow(el, { value: durLabel((b.s.endMs - b.s.startMs) / 60000), name: 'in bed' });
       });
     };

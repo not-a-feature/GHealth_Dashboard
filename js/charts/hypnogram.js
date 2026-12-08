@@ -4,10 +4,12 @@ const minLabel = (min) => {
   const h = Math.floor(min / 60), m = Math.round(min % 60);
   return h ? `${h}h ${m}m` : `${m}m`;
 };
-const clock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+import { wallClock as clock } from './wallclock.js';
 
 // Sleep hypnogram: per-stage tracks with rounded segments.
 // stages: [{key,name,color}] top→bottom; segments: [{key,startMs,endMs}]
+// All times are WALL-CLOCK ms (see wallclock.js toWall), so labels show the
+// clock where the night was recorded, not the viewer's time zone.
 export function stageTracks(container, { segments, stages, startMs, endMs }) {
   container.querySelectorAll(':scope > svg, :scope > .empty-note').forEach((n) => n.remove());
   if (!segments || !segments.length || !(endMs > startMs)) return emptyNote(container, 'No stage detail available.');

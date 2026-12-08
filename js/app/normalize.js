@@ -165,6 +165,7 @@ export function normalizeIntradayHr(points, todayIso) {
     const st = hrp.sampleTime || {};
     let mins = null;
     if (st.civilTime && st.civilTime.time) {
+      if (civilToIso(st.civilTime) !== todayIso) continue; // yesterday's 10:05 is not today's
       mins = (st.civilTime.time.hours || 0) * 60 + (st.civilTime.time.minutes || 0);
     } else if (st.physicalTime) {
       const d = new Date(st.physicalTime);

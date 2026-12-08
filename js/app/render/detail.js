@@ -58,20 +58,20 @@ export function buildMetricDetail(body, key) {
     statRow(body, seriesStats(days.map((r) => ({ date: r.date, value: r.asleep })), hm));
 
     // one night's hypnogram — last night by default, or the clicked day
-    const nightDates = [...new Set(sessions.filter((s) => s.segments.length).map((s) => s.dateIso))];
+    const nightDates = [...new Set(sessions.filter((s) => s.segments.length && !s.nap).map((s) => s.dateIso))];
     const selDate = nightDates.includes(state.sleepNight)
       ? state.sleepNight
       : nightDates[nightDates.length - 1];
     if (selDate) {
       // shift each session into the wall-clock time where it was recorded
       const nights = sessions
-        .filter((s) => s.dateIso === selDate && s.segments.length)
+        .filter((s) => s.dateIso === selDate && s.segments.length && !s.nap) // the night, not the day's naps
         .map((s) => {
-          const off = offsetMin(s);
+          const w = (ms) => toWall(ms, offsetMin(s, ms));
           return {
-            startMs: toWall(s.startMs, off),
-            endMs: toWall(s.endMs, off),
-            segments: s.segments.map((g) => ({ ...g, startMs: toWall(g.startMs, off), endMs: toWall(g.endMs, off) })),
+            startMs: w(s.startMs),
+            endMs: w(s.endMs),
+            segments: s.segments.map((g) => ({ ...g, startMs: w(g.startMs), endMs: w(g.endMs) })),
           };
         });
       const startMs = Math.min(...nights.map((s) => s.startMs));

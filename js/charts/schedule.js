@@ -2,7 +2,7 @@ import { E, M, frame, emptyNote, makeTip, tipTitle, tipRow, shortDate, longDate 
 import { offsetMin, toWall, wallClock } from './wallclock.js';
 
 // clock time at the place the session was recorded (see wallclock.js)
-const clock = (s, ms) => wallClock(toWall(ms, offsetMin(s)));
+const clock = (s, ms) => wallClock(toWall(ms, offsetMin(s, ms)));
 const hourLabel = (h) => `${String(((Math.round(h) % 24) + 24) % 24).padStart(2, '0')}:00`;
 const durLabel = (min) => {
   const h = Math.floor(min / 60), m = Math.round(min % 60);
@@ -28,7 +28,7 @@ export function sleepSchedule(container, { sessions, height = 240, color }) {
   // began before midnight via the 12..44 filter below.)
   const rel = (s, ms) => {
     const anchor = Date.parse(s.dateIso + 'T00:00:00Z') - 86400000;
-    return (toWall(ms, offsetMin(s)) - anchor) / 3600000;
+    return (toWall(ms, offsetMin(s, ms)) - anchor) / 3600000;
   };
   const bars = ses.map((s) => ({ s, y0: rel(s, s.startMs), y1: rel(s, s.endMs) }))
     .filter((b) => b.y0 >= 12 && b.y1 <= 44); // drop nonsense timestamps

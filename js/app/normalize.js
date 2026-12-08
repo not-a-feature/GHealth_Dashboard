@@ -17,14 +17,20 @@ const civilWallMs = (c) => {
 
 // UTC offset (minutes) where a session was recorded: local wall clock minus
 // the physical instant. Rounded to 15 min (every real zone is a multiple).
+function offsetAt(civ, phys) {
+  const wall = civilWallMs(civ);
+  if (wall == null || !phys) return null;
+  const off = (wall - new Date(phys).getTime()) / 60000;
+  return Number.isFinite(off) && Math.abs(off) <= 14 * 60 ? Math.round(off / 15) * 15 : null;
+}
 function intervalOffsetMin(iv) {
-  for (const [civ, phys] of [[iv.civilEndTime, iv.endTime], [iv.civilStartTime, iv.startTime]]) {
-    const wall = civilWallMs(civ);
-    if (wall == null || !phys) continue;
-    const off = (wall - new Date(phys).getTime()) / 60000;
-    if (Number.isFinite(off) && Math.abs(off) <= 14 * 60) return Math.round(off / 15) * 15;
-  }
-  return null;
+  const end = offsetAt(iv.civilEndTime, iv.endTime);
+  return end != null ? end : offsetAt(iv.civilStartTime, iv.startTime);
+}
+// The start can differ from the end across a DST change (or a flight).
+function intervalStartOffsetMin(iv) {
+  const start = offsetAt(iv.civilStartTime, iv.startTime);
+  return start != null ? start : intervalOffsetMin(iv);
 }
 
 export function normalizeSleep(points, startIso, endIso) {
@@ -69,6 +75,7 @@ export function normalizeSleep(points, startIso, endIso) {
         startMs: new Date(iv.startTime).getTime(),
         endMs: new Date(iv.endTime).getTime(),
         tzOffsetMin: intervalOffsetMin(iv), // null → charts fall back to the browser's zone
+        tzStartOffsetMin: intervalStartOffsetMin(iv),
         nap,
         segments,
       });

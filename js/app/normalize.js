@@ -95,10 +95,12 @@ const sampleDate = (st) => (st.civilTime ? civilToIso(st.civilTime) : null)
   || (st.physicalTime ? isoDate(new Date(st.physicalTime)) : null);
 // The API lists newest first, so "last write wins" kept the EARLIEST reading
 // of a day. Keep the reading with the latest time instead.
+// Readings with only a civil time are ordered by that wall-clock time; on a
+// tie the first one listed (the newest, as the API lists them) is kept.
 function keepLatest(byDate, date, st, value) {
-  const t = Date.parse(st.physicalTime || '') || 0;
+  const t = Date.parse(st.physicalTime || '') || civilWallMs(st.civilTime) || 0;
   const prev = byDate.get(date);
-  if (!prev || t >= prev.t) byDate.set(date, { t, value });
+  if (!prev || t > prev.t) byDate.set(date, { t, value });
 }
 
 export function normalizeWeight(points, startIso, endIso) {
@@ -159,7 +161,7 @@ export function normalizeHrZones(points, startIso, endIso) {
     byDate.set(date, day);
   }
   return [...byDate.entries()]
-    .map(([date, d]) => ({ date, ...Object.fromEntries(ZONE_KEYS.map((k) => [k, Math.round(d[k])])) }))
+    .map(([date, d]) => ({ date, ...d })) // fractional minutes kept; charts round when showing
     .filter((r) => ZONE_KEYS.some((k) => r[k] > 0))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }

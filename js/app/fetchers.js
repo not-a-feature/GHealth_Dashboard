@@ -9,7 +9,7 @@ export function fetchers(todayIso, startIso, endExIso) {
   return {
     steps: metric(`steps:${startIso}:${todayIso}`, async () =>
       rollupToSeries(await dailyRollup('steps', startIso, endExIso)).filter((r) => r.date <= todayIso)),
-    azm: metric(`azm:${startIso}:${todayIso}`, async () =>
+    azm: metric(`azm2:${startIso}:${todayIso}`, async () =>
       rollupToSeries(await dailyRollup('active-zone-minutes', startIso, endExIso)).filter((r) => r.date <= todayIso)),
     energy: metric(`energy:${startIso}:${todayIso}`, async () =>
       rollupToSeries(await dailyRollup('active-energy-burned', startIso, endExIso)).filter((r) => r.date <= todayIso)),
@@ -50,11 +50,8 @@ export function fetchers(todayIso, startIso, endExIso) {
         ['vo2Max', 'vo2MaxMillilitersPerMinuteKilogram', 'millilitersPerKilogramPerMinute'],
       ).filter((r) => r.date >= startIso && r.date <= todayIso)),
 
-    hrzones: metric(`hrzones:${startIso}:${todayIso}`, async () =>
-      normalizeHrZones(
-        await listPoints('daily-heart-rate-zones', dateFilters('daily-heart-rate-zones', startIso, endExIso)),
-        startIso, todayIso,
-      )),
+    hrzones: metric(`hrzones2:${startIso}:${todayIso}`, async () =>
+      normalizeHrZones(await dailyRollup('time-in-heart-rate-zone', startIso, endExIso), startIso, todayIso)),
 
     bodyfat: metric(`bodyfat:${startIso}:${todayIso}`, async () => {
       const startUtc = parseIso(startIso).toISOString();

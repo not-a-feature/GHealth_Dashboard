@@ -105,35 +105,33 @@ export function normalizeBodyFat(points, startIso, endIso) {
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-// daily-heart-rate-zones → [{date, light, moderate, vigorous, peak}].
-// The zone payload shape isn't pinned down in the docs, so accept both an
-// array form ([{type: 'LIGHT', minutes}]) and flat per-zone minute fields.
+// time-in-heart-rate-zone daily rollup → [{date, light, moderate, vigorous, peak}]
+// in minutes. Each rollup point is {civilStartTime, timeInHeartRateZone:
+// {timeInHeartRateZones: [{heartRateZone: 'LIGHT', duration: '1234s'}]}}.
+// (daily-heart-rate-zones, used before, holds the zone *thresholds* in bpm,
+// not time spent, so it can't drive this chart.)
 const ZONE_KEYS = ['light', 'moderate', 'vigorous', 'peak'];
+const durMin = (d) => {
+  const n = parseFloat(String(d ?? '').replace(/s$/, ''));
+  return Number.isFinite(n) ? n / 60 : null;
+};
 export function normalizeHrZones(points, startIso, endIso) {
   const byDate = new Map();
   for (const p of points) {
-    const u = unionOf(p);
-    if (!u) continue;
-    const date = civilToIso(u.date);
+    const date = civilToIso(p.civilStartTime);
     if (!date || date < startIso || date > endIso) continue;
+    const v = p.timeInHeartRateZone || unionOf(p) || {};
+    const arr = Array.isArray(v.timeInHeartRateZones) ? v.timeInHeartRateZones : [];
     const day = byDate.get(date) || { light: 0, moderate: 0, vigorous: 0, peak: 0 };
-    const arr = Object.values(u).find((v) => Array.isArray(v)) || [];
-    let found = false;
     for (const z of arr) {
-      const key = String(z.type || z.zone || z.heartRateZone || '').toLowerCase();
-      const min = Number(z.minutes ?? z.minutesInZone);
-      if (ZONE_KEYS.includes(key) && !Number.isNaN(min)) { day[key] += min; found = true; }
-    }
-    if (!found) {
-      for (const [k, v] of Object.entries(u)) {
-        const m = ZONE_KEYS.find((zk) => k.toLowerCase().includes(zk));
-        if (m && v != null && !Number.isNaN(Number(v))) day[m] += Number(v);
-      }
+      const key = String(z.heartRateZone || z.heartRateZoneType || '').toLowerCase();
+      const min = durMin(z.duration);
+      if (ZONE_KEYS.includes(key) && min != null) day[key] += min;
     }
     byDate.set(date, day);
   }
   return [...byDate.entries()]
-    .map(([date, d]) => ({ date, ...d }))
+    .map(([date, d]) => ({ date, ...Object.fromEntries(ZONE_KEYS.map((k) => [k, Math.round(d[k])])) }))
     .filter((r) => ZONE_KEYS.some((k) => r[k] > 0))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }

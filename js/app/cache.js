@@ -1,5 +1,5 @@
 import { store } from './util.js';
-import { CACHE_KEY } from './constants.js';
+import { CACHE_KEY, TOK_KEY } from './constants.js';
 
 // The cache is a "last known values" store. Dashboard metrics use it for
 // stale-while-revalidate: a reload paints the cached values instantly and
@@ -8,6 +8,7 @@ import { CACHE_KEY } from './constants.js';
 function cacheLoad() { return store.get(CACHE_KEY) || {}; }
 function cacheGet(key) { const hit = cacheLoad()[key]; return hit ? hit.v : undefined; }
 function cachePut(key, v) {
+  if (!store.get(TOK_KEY)) return; // signed out mid-load: don't persist health data
   const c = cacheLoad();
   c[key] = { t: Date.now(), v };
   try { store.set(CACHE_KEY, c); } catch { /* quota — skip caching */ }

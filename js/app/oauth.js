@@ -114,5 +114,8 @@ export async function signOut() {
   }
   store.del(TOK_KEY);
   store.del(CACHE_KEY);
-  show('view-signin');
+  // Reload instead of just switching views: that drops the health data held
+  // in memory and the rendered DOM, and cancels loads still in flight (which
+  // could otherwise re-render the dashboard or re-fill the cache).
+  location.replace(location.pathname);
 }

@@ -339,11 +339,9 @@ export function renderWorkouts() {
   const f = woFilter();
   $('#wo-hide-short').checked = f.on;
   $('#wo-min-dur').value = String(f.minMin);
-  const shownKm = setDistOptions(f.minKm);
-  if (shownKm !== f.minKm) { // e.g. a 1 km cutoff shown as "0.5 mi": filter by what's shown
-    f.minKm = shownKm;
-    store.set(WO_FILTER_KEY, { ...woFilter(), minKm: shownKm });
-  }
+  // filter by the cutoff the menu shows (a saved 1 km shows as "0.5 mi"),
+  // without overwriting the saved choice, so switching units back restores it
+  f.minKm = setDistOptions(f.minKm);
   $('#wo-limits').classList.toggle('hidden', !f.on);
   if (!D.exercise.ok) {
     const d = document.createElement('div');

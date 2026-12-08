@@ -1,4 +1,5 @@
 import { Charts } from '../../charts/index.js';
+import { U, convSeries } from '../units.js';
 import { $, store, addDays, parseIso, isoDate, hm } from '../util.js';
 import { state, isPending } from '../state.js';
 import { axisDates, seriesOnAxis, latest, prevAvg } from '../series.js';
@@ -243,18 +244,19 @@ export function renderTiles() {
     }));
   }
   if (D.weight.ok && D.weight.v.length) {
-    const l = latest(D.weight.v);
-    const prev = D.weight.v.length > 1 ? D.weight.v[D.weight.v.length - 2].value : null;
-    const d = (l && prev != null) ? deltaFor(l.value, prev, { fmt: (n) => n.toFixed(1) + ' kg' }) : null;
+    const wSeries = convSeries(D.weight.v, U.weight);
+    const l = latest(wSeries);
+    const prev = wSeries.length > 1 ? wSeries[wSeries.length - 2].value : null;
+    const d = (l && prev != null) ? deltaFor(l.value, prev, { fmt: (n) => n.toFixed(1) + ' ' + U.weightUnit() }) : null;
     if (d) {
       d.cls = 'neutral'; // weight direction isn't inherently good or bad
       d.vs = 'vs previous weigh-in';
     }
     row.appendChild(tile({
       label: 'Weight', color: css('--c-weight'),
-      value: l ? l.value.toFixed(1) : '—', unit: 'kg',
+      value: l ? l.value.toFixed(1) : '—', unit: U.weightUnit(),
       delta: d,
-      trend: weightTrend(D.weight.v),
+      trend: weightTrend(wSeries),
       note: asOf(l && l.date),
       onClick: () => goDetail('weight'),
     }));

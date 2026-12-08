@@ -1,4 +1,5 @@
 import { $ } from './util.js';
+import { isUS, setUnitSystem } from './units.js';
 import { THEME_KEY } from './constants.js';
 
 export function banner(msg, isError) {
@@ -23,6 +24,18 @@ export function applyTheme() {
   $('#theme-icon').innerHTML = THEME_ICONS[t];
   $('#theme-label').textContent = t === 'auto' ? 'Auto' : t === 'light' ? 'Light' : 'Dark';
 }
+// units toggle: re-render everything in the new units (data stays metric)
+const unitsBtn = $('#btn-units');
+const unitsLabel = () => {
+  unitsBtn.textContent = isUS() ? 'US (lb, mi, ft) · switch to metric' : 'metric (kg, km, m) · switch to US';
+};
+unitsLabel();
+unitsBtn.addEventListener('click', () => {
+  setUnitSystem(isUS() ? 'metric' : 'us');
+  unitsLabel();
+  document.dispatchEvent(new CustomEvent('ghd:units'));
+});
+
 $('#btn-theme').addEventListener('click', () => {
   const order = ['auto', 'light', 'dark'];
   const cur = localStorage.getItem(THEME_KEY) || 'auto';

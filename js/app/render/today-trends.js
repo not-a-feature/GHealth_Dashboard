@@ -1,4 +1,5 @@
 import { Charts } from '../../charts/index.js';
+import { U, convSeries } from '../units.js';
 import { $, hm, addDays, parseIso, isoDate } from '../util.js';
 import { HR_ZONES } from '../constants.js';
 import { state, isPending, updateStatus } from '../state.js';
@@ -124,10 +125,10 @@ export function renderTrends() {
       detailKey: 'weight',
       render: (b) => Charts.lineChart(b, {
         labels: axis,
-        series: [{ name: 'Weight', color: css('--c-weight'), values: seriesOnAxis(axis, slice(D.weight.v)) }],
-        unit: 'kg', dots: true, area: true, fmt: (v) => Charts.fmtNum(v, 1), onBarClick: () => goDetail('weight'),
+        series: [{ name: 'Weight', color: css('--c-weight'), values: seriesOnAxis(axis, slice(convSeries(D.weight.v, U.weight))) }],
+        unit: U.weightUnit(), dots: true, area: true, fmt: (v) => Charts.fmtNum(v, 1), onBarClick: () => goDetail('weight'),
       }),
-      table: simpleTable(D.weight.v, 'kg', (v) => Charts.fmtNum(v, 1)),
+      table: simpleTable(convSeries(D.weight.v, U.weight), U.weightUnit(), (v) => Charts.fmtNum(v, 1)),
     });
   } else if (isPending(D.weight)) loadingCard(wrap, 'Weight');
   else errCard(wrap, 'Weight', D.weight.err);
@@ -243,11 +244,11 @@ export function renderTrends() {
       title: 'Distance',
       detailKey: 'distance',
       render: (b) => Charts.columnChart(b, {
-        data: columnData(D.distance.v),
-        color: css('--c-dist'), fmt: (v) => Charts.fmtNum(v, 1), unit: 'km',
+        data: columnData(convSeries(D.distance.v, U.dist)),
+        color: css('--c-dist'), fmt: (v) => Charts.fmtNum(v, 1), unit: U.distUnit(),
         onBarClick: () => goDetail('distance'),
       }),
-      table: simpleTable(D.distance.v, 'km', (v) => Charts.fmtNum(v, 2)),
+      table: simpleTable(convSeries(D.distance.v, U.dist), U.distUnit(), (v) => Charts.fmtNum(v, 2)),
     });
   }
 

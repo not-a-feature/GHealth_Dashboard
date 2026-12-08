@@ -1,4 +1,5 @@
 import { Charts } from '../../charts/index.js';
+import { U, convSeries } from '../units.js';
 import { offsetMin, toWall } from '../../charts/wallclock.js';
 import { $, hm } from '../util.js';
 import { show } from '../ui.js';
@@ -22,10 +23,10 @@ export const METRIC_DETAILS = {
   steps: { title: 'Steps', color: '--c-steps', kind: 'column', fmt: (v) => Charts.fmtNum(Math.round(v)) },
   azm: { title: 'Active zone minutes', color: '--c-azm', kind: 'column', fmt: (v) => Charts.fmtNum(Math.round(v)) + ' min' },
   energy: { title: 'Active energy', color: '--c-cal', kind: 'column', fmt: (v) => Charts.fmtNum(Math.round(v)) + ' kcal' },
-  distance: { title: 'Distance', color: '--c-dist', kind: 'column', dec: 2, fmt: (v) => Charts.fmtNum(v, 2) + ' km' },
+  distance: { title: 'Distance', color: '--c-dist', kind: 'column', dec: 2, conv: U.dist, fmt: (v) => Charts.fmtNum(v, 2) + ' ' + U.distUnit() },
   floors: { title: 'Floors climbed', color: '--c-floors', kind: 'column', fmt: (v) => Charts.fmtNum(Math.round(v)) },
   rhr: { title: 'Resting heart rate', color: '--c-hr', kind: 'line', fmt: (v) => Charts.fmtNum(v, 1) + ' bpm' },
-  weight: { title: 'Weight', color: '--c-weight', kind: 'line', dots: true, dec: 1, fmt: (v) => Charts.fmtNum(v, 1) + ' kg' },
+  weight: { title: 'Weight', color: '--c-weight', kind: 'line', dots: true, dec: 1, conv: U.weight, fmt: (v) => Charts.fmtNum(v, 1) + ' ' + U.weightUnit() },
   bodyfat: { title: 'Body fat', color: '--c-fat', kind: 'line', dots: true, dec: 1, fmt: (v) => Charts.fmtNum(v, 1) + ' %' },
   vo2max: { title: 'VO₂ max (cardio fitness)', color: '--c-vo2', kind: 'line', dec: 1, fmt: (v) => Charts.fmtNum(v, 1) },
   hrv: { title: 'Heart rate variability', color: '--c-hrv', kind: 'line', fmt: (v) => Charts.fmtNum(v, 0) + ' ms' },
@@ -148,7 +149,7 @@ export function buildMetricDetail(body, key) {
       cfg.title);
     return;
   }
-  const series = entry.v;
+  const series = cfg.conv ? convSeries(entry.v, cfg.conv) : entry.v; // display units
   if (!series.length) return Charts.emptyNote(body);
   statRow(body, seriesStats(series, cfg.fmt));
   const cb = cardWrap(body);

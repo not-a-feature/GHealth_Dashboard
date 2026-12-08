@@ -9,17 +9,39 @@ import { listPoints, unionOf, gh } from '../api.js';
 import { timeFilters } from '../filters.js';
 import { demoWorkoutHr, demoRoute } from '../demo.js';
 import { show } from '../ui.js';
+import { U, isUS, KM_PER_MI } from '../units.js';
+
+// The "hide short workouts" distance threshold is stored in km; the menu
+// offers round numbers in the display unit and picks the closest one.
+function setDistOptions(minKm) {
+  const sel = $('#wo-min-dist');
+  const steps = [0.5, 1, 2, 5];
+  const toKm = isUS() ? KM_PER_MI : 1;
+  sel.textContent = '';
+  for (const n of steps) {
+    const o = document.createElement('option');
+    o.value = String(n * toKm);
+    o.textContent = `${n} ${U.distUnit()}`;
+    sel.appendChild(o);
+  }
+  const best = steps.reduce((a, n) => (Math.abs(n * toKm - minKm) < Math.abs(a * toKm - minKm) ? n : a), steps[0]);
+  sel.value = String(best * toKm);
+}
 
 const durFmt = (sec) => {
   if (sec == null) return '—';
   const m = Math.round(sec / 60);
   return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
 };
+// pace arrives as sec/km and is shown per km or per mile
 const paceFmt = (secPerKm) => {
-  if (secPerKm == null || !Number.isFinite(secPerKm) || secPerKm <= 0) return null;
-  const m = Math.floor(secPerKm / 60), s = Math.round(secPerKm % 60);
-  return `${m}:${String(s).padStart(2, '0')} /km`;
+  const v = U.pace(secPerKm);
+  if (v == null || v <= 0) return null;
+  let m = Math.floor(v / 60), s = Math.round(v % 60);
+  if (s === 60) { m += 1; s = 0; }
+  return `${m}:${String(s).padStart(2, '0')} ${U.paceUnit()}`;
 };
+const distFmt = (km, dec = 2) => (km != null ? Charts.fmtNum(U.dist(km), dec) + ' ' + U.distUnit() : null);
 
 // ---------- workout detail page (#w/<index>) ----------
 export function goWorkout(i) {
@@ -110,10 +132,10 @@ async function fetchWorkoutRoute(w) {
   });
 }
 
-// Time per kilometer from the cumulative distance samples: interpolate the
-// timestamp at each km boundary; a trailing partial km counts when it's at
-// least 200 m (its pace normalized to sec/km).
-function paceSplits(samples) {
+// Time per split (km or mile) from the cumulative distance samples:
+// interpolate the timestamp at each split boundary; a trailing partial split
+// counts when it's at least 200 m (its pace normalized). Paces are sec/km.
+function paceSplits(samples, unitM = 1000) {
   const s = samples.filter((p) => p.distM != null).sort((a, b) => a.distM - b.distM);
   if (s.length < 2) return [];
   const totalM = s[s.length - 1].distM - s[0].distM;
@@ -132,17 +154,17 @@ function paceSplits(samples) {
   };
   const out = [];
   let prevT = t0;
-  const fullKm = Math.floor(totalM / 1000);
-  for (let k = 1; k <= fullKm; k++) {
-    const t = timeAt(k * 1000);
-    out.push({ label: String(k), secPerKm: (t - prevT) / 1000 });
+  const full = Math.floor(totalM / unitM);
+  for (let k = 1; k <= full; k++) {
+    const t = timeAt(k * unitM);
+    out.push({ label: String(k), secPerKm: ((t - prevT) / 1000) * (1000 / unitM) });
     prevT = t;
   }
-  const restM = totalM - fullKm * 1000;
+  const restM = totalM - full * unitM;
   if (restM >= 200) {
     const t = s[s.length - 1].tMs;
     out.push({
-      label: (totalM / 1000).toFixed(1),
+      label: (totalM / unitM).toFixed(1),
       secPerKm: ((t - prevT) / 1000) * (1000 / restM),
     });
   }
@@ -162,13 +184,13 @@ export function showWorkoutPage(i) {
   body.textContent = '';
   statRow(body, [
     { label: 'duration', value: durFmt(w.durSec) },
-    { label: 'distance', value: w.distanceKm != null ? Charts.fmtNum(w.distanceKm, 2) + ' km' : null },
+    { label: 'distance', value: distFmt(w.distanceKm) },
     { label: 'avg pace', value: paceFmt(w.paceSecPerKm) },
     { label: 'calories', value: w.kcal != null ? Charts.fmtNum(w.kcal) + ' kcal' : null },
     { label: 'avg heart rate', value: w.avgHr != null ? Charts.fmtNum(w.avgHr) + ' bpm' : null },
     { label: 'steps', value: w.steps != null ? Charts.fmtNum(w.steps) : null },
     { label: 'active zone minutes', value: w.azm != null ? Charts.fmtNum(w.azm) + ' min' : null },
-    { label: 'elevation gain', value: w.elevM != null ? Charts.fmtNum(w.elevM) + ' m' : null },
+    { label: 'elevation gain', value: w.elevM != null ? Charts.fmtNum(U.elev(w.elevM)) + ' ' + U.elevUnit() : null },
   ]);
 
   // Each async section can remove itself (title + card) when it turns out
@@ -216,7 +238,7 @@ export function showWorkoutPage(i) {
     // "Loading…" placeholder; the map is revealed *before* Leaflet initialises,
     // so the container already has its real size.
     const map = section('Route');
-    const pace = section('Pace per km');
+    const pace = section(`Pace per ${U.splitName().toLowerCase()}`);
     const elev = section('Elevation');
     map.setHidden(true);
     pace.setHidden(true);
@@ -228,28 +250,28 @@ export function showWorkoutPage(i) {
         paint(map, (b) => Charts.routeMap(b, { points, color: 'var(--c-steps)' }));
       } else map.remove();
 
-      const splits = paceSplits(samples);
+      const splits = paceSplits(samples, U.splitM());
       if (splits.length) {
         pace.setHidden(false);
         paint(pace, (b) => Charts.columnChart(b, {
           data: splits.map((sp) => ({ date: sp.label, value: sp.secPerKm })),
           color: 'var(--c-azm)', height: 220,
           fmt: (v) => paceFmt(v) || '—',
-          xFmt: (lab) => lab, titleFmt: (lab) => `Kilometre ${lab}`,
+          xFmt: (lab) => lab, titleFmt: (lab) => `${U.splitName()} ${lab}`,
         }));
       } else pace.remove();
 
       const alts = samples.filter((sm) => sm.altM != null);
       if (alts.length >= 2) {
         const startM = alts[0].distM;
-        const kmLab = (sm) => ((sm.distM - startM) / 1000).toFixed(1) + ' km';
+        const kmLab = (sm) => distFmt((sm.distM - startM) / 1000, 1);
         elev.setHidden(false);
         paint(elev, (b) => Charts.lineChart(b, {
           labels: alts.map((sm) => String(sm.distM)),
           tickLabels: alts.map(kmLab),
           titleForIndex: (ix) => kmLab(alts[ix]),
-          series: [{ name: 'Elevation', color: 'var(--c-floors)', values: alts.map((sm) => sm.altM) }],
-          unit: 'm', area: true, height: 200, endLabel: false, dots: false,
+          series: [{ name: 'Elevation', color: 'var(--c-floors)', values: alts.map((sm) => U.elev(sm.altM)) }],
+          unit: U.elevUnit(), area: true, height: 200, endLabel: false, dots: false,
         }));
       } else elev.remove();
     }).catch((e) => {
@@ -307,7 +329,7 @@ export function renderWorkouts() {
   const f = woFilter();
   $('#wo-hide-short').checked = f.on;
   $('#wo-min-dur').value = String(f.minMin);
-  $('#wo-min-dist').value = String(f.minKm);
+  setDistOptions(f.minKm);
   $('#wo-limits').classList.toggle('hidden', !f.on);
   if (!D.exercise.ok) {
     const d = document.createElement('div');
@@ -373,7 +395,7 @@ export function renderWorkouts() {
       right.appendChild(m);
     };
     metric(durFmt(w.durSec), '');
-    if (w.distanceKm != null) metric(Charts.fmtNum(w.distanceKm, 2), 'km');
+    if (w.distanceKm != null) metric(Charts.fmtNum(U.dist(w.distanceKm), 2), U.distUnit());
     if (w.kcal != null) metric(Charts.fmtNum(w.kcal), 'kcal');
     if (w.avgHr != null) metric(Charts.fmtNum(w.avgHr), 'bpm');
     row.appendChild(right);

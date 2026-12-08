@@ -106,6 +106,13 @@ $('#range-picker').addEventListener('click', (ev) => {
   if (state.data) { renderTrends(); }
 });
 
+// units changed: redraw the dashboard, and the open detail/workout page if any
+document.addEventListener('ghd:units', () => {
+  if (!state.data) return;
+  renderAll();
+  if (location.hash.length > 1) route();
+});
+
 // ---------- boot ----------
 async function boot() {
   // step 5 + hosting note show the URL that actually needs registering on the OAuth client

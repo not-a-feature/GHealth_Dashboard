@@ -67,7 +67,10 @@ export function buildMetricDetail(body, key) {
       const nights = sessions
         .filter((s) => s.dateIso === selDate && s.segments.length && !s.nap) // the night, not the day's naps
         .map((s) => {
-          const w = (ms) => toWall(ms, offsetMin(s, ms));
+          // one offset for the whole night (the bedtime's), so stage lengths
+          // stay exact even when the night spans a DST change
+          const off = offsetMin(s, s.startMs);
+          const w = (ms) => toWall(ms, off);
           return {
             startMs: w(s.startMs),
             endMs: w(s.endMs),

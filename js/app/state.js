@@ -19,12 +19,16 @@ export const isPending = (e) => !!(e && e.pending);
 export function updateStatus() {
   const el = $('#data-status');
   const D = state.data || {};
-  const failed = Object.entries(D).filter(([, e]) => e && typeof e === 'object' && e.ok === false && !e.pending);
+  const failed = Object.entries(D)
+    .filter(([, e]) => e && typeof e === 'object' && !e.pending && (e.ok === false || e.refreshErr))
+    .map(([k, e]) => [k, { err: e.ok === false ? e.err : e.refreshErr }]);
   let text = state.pendingCount > 0
     ? 'loading…'
     : (state.loadedAt ? `updated ${state.loadedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : '');
   if (failed.length && state.pendingCount === 0) {
-    text += ` · ${failed.length} source${failed.length > 1 ? 's' : ''} failed`;
+    text = text
+      ? `${text} · ${failed.length} source${failed.length > 1 ? 's' : ''} failed`
+      : `couldn't refresh ${failed.length} source${failed.length > 1 ? 's' : ''} · showing saved data`;
     el.title = failed.map(([k, e]) => `${k}: ${String((e.err && e.err.message) || e.err)}`).join('\n');
   } else el.removeAttribute('title');
   el.textContent = text;
@@ -87,10 +91,12 @@ export async function loadData() {
   const run = (k) => f[k].load()
     .then((v) => ({ ok: true, v }), (err) => ({ ok: false, err }))
     .then((res) => {
-      // on a failed refresh, keep the stale values we're already showing
+      // on a failed refresh, keep the stale values we're already showing,
+      // but remember the failure so the status line can say so
       if (res.ok || !(data[k] && data[k].stale)) data[k] = res;
+      else data[k] = { ...data[k], refreshErr: res.err };
       state.pendingCount--;
-      state.loadedAt = new Date();
+      if (res.ok) state.loadedAt = new Date(); // "updated" = when data last actually arrived
       updateStatus();
       scheduleRender(SECTIONS[k]);
       return res;

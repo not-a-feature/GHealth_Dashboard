@@ -47,11 +47,12 @@ async function tokenCall(form, revoke = false) {
   return j;
 }
 
-// refresh: true → only update an existing session. A refresh that finishes
-// after sign-out (in this tab or another) must not bring the tokens back.
-function saveTokens(j, { refresh = false } = {}) {
+// forRefreshToken: this result came from refreshing that token. Save it only
+// if that is still the session on record: a refresh finishing after sign-out,
+// or after signing in again (maybe as someone else), must not touch it.
+function saveTokens(j, { forRefreshToken } = {}) {
   const prev = store.get(TOK_KEY);
-  if (refresh && !prev) return;
+  if (forRefreshToken !== undefined && (!prev || prev.refresh_token !== forRefreshToken)) return;
   store.set(TOK_KEY, {
     access_token: j.access_token,
     refresh_token: j.refresh_token || (prev && prev.refresh_token),
@@ -86,13 +87,14 @@ export async function refreshTokens() {
     };
     if (cfg.clientSecret) form.client_secret = cfg.clientSecret;
     try {
-      saveTokens(await tokenCall(form), { refresh: true });
+      saveTokens(await tokenCall(form), { forRefreshToken: tok.refresh_token });
     } catch (e) {
       // Only Google saying the refresh token is dead (expired, revoked, or the
       // 7-day Testing-mode limit) ends the session. Being offline, a timeout or
       // a 5xx must not throw away a still-valid token.
       if (e.oauthError === 'invalid_grant') {
-        store.del(TOK_KEY);
+        const cur = store.get(TOK_KEY);
+        if (cur && cur.refresh_token === tok.refresh_token) store.del(TOK_KEY); // only the dead session
         throw new Error('Your Google session has expired — please sign in again.');
       }
       throw new Error(`Couldn't refresh your Google session (${e.message}). Check your connection and press Refresh.`);

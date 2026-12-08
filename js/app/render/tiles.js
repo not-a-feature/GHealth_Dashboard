@@ -246,11 +246,12 @@ export function renderTiles() {
   if (D.weight.ok && D.weight.v.length) {
     const wSeries = convSeries(D.weight.v, U.weight);
     const l = latest(wSeries);
-    const prev = wSeries.length > 1 ? wSeries[wSeries.length - 2].value : null;
+    const prevRow = wSeries.length > 1 ? wSeries[wSeries.length - 2] : null;
+    const prev = prevRow ? prevRow.value : null;
     const d = (l && prev != null) ? deltaFor(l.value, prev, { fmt: (n) => n.toFixed(1) + ' ' + U.weightUnit() }) : null;
     if (d) {
       d.cls = 'neutral'; // weight direction isn't inherently good or bad
-      d.vs = 'vs previous weigh-in';
+      d.vs = `vs ${Charts.shortDate(prevRow.date)}`; // the previous day with a weigh-in
     }
     row.appendChild(tile({
       label: 'Weight', color: css('--c-weight'),

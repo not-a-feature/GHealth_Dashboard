@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Tokens live in localStorage, so only our own scripts (plus the SRI-pinned
+     Leaflet) may run, and data may only be sent to Google's OAuth/Health APIs. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https://unpkg.com https://*.basemaps.cartocdn.com; connect-src 'self' https://health.googleapis.com https://oauth2.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <title>Health Dashboard</title>
 <!-- speed: open TLS connections to Google before the first API call -->
 <link rel="preconnect" href="https://health.googleapis.com" crossorigin>

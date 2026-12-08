@@ -281,6 +281,8 @@ export function showWorkoutPage(key) {
           data: splits.map((sp) => ({ date: sp.label, value: sp.secPerKm })),
           color: 'var(--c-azm)', height: 220,
           fmt: (v) => paceFmt(v) || '—',
+          // ticks without the unit: "10:44 /mi" doesn't fit the axis margin
+          axisFmt: (v) => (paceFmt(v) || '').replace(/\s*\/(mi|km)$/, '') || '—',
           xFmt: (lab) => lab, titleFmt: (lab) => `${U.splitName()} ${lab}`,
         }));
       } else pace.remove();

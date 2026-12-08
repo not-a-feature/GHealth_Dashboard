@@ -123,6 +123,15 @@ function pickValue(obj, preferred = []) {
   return null;
 }
 
+// ActiveZoneMinutesRollupValue has no total: earned minutes are split across
+// three zone sums (int64 strings). Taking "the first numeric field" counted
+// only one zone, e.g. 20 of 45 earned minutes.
+const AZM_FIELDS = ['sumInFatBurnHeartZone', 'sumInCardioHeartZone', 'sumInPeakHeartZone'];
+function azmTotal(v) {
+  if (!AZM_FIELDS.some((f) => isNumLike(v[f]))) return pickValue(v, ['activeZoneMinutesSum']); // unknown shape
+  return AZM_FIELDS.reduce((a, f) => a + (isNumLike(v[f]) ? Number(v[f]) : 0), 0);
+}
+
 export function rollupToSeries(points) {
   const out = [];
   for (const p of points) {
@@ -132,7 +141,9 @@ export function rollupToSeries(points) {
     for (const [k, v] of Object.entries(p)) {
       if (['civilStartTime', 'civilEndTime', 'dataSourceFamily'].includes(k)) continue;
       if (v && typeof v === 'object') {
-        value = pickValue(v, ['countSum', 'kcalSum', 'minutesSum', 'activeZoneMinutesSum', 'millimetersSum', 'bpmAvg']);
+        value = k === 'activeZoneMinutes'
+          ? azmTotal(v)
+          : pickValue(v, ['countSum', 'kcalSum', 'minutesSum', 'activeZoneMinutesSum', 'millimetersSum', 'bpmAvg']);
         break;
       }
     }

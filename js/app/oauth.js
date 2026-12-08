@@ -39,7 +39,10 @@ async function tokenCall(form, revoke = false) {
   try { j = await r.json(); } catch { /* revoke returns empty */ }
   if (!r.ok) {
     const msg = (j.error_description || (j.error && j.error.message) || j.error || `HTTP ${r.status}`);
-    throw new Error('Google sign-in failed: ' + msg);
+    const err = new Error('Google sign-in failed: ' + msg);
+    err.status = r.status;
+    err.oauthError = typeof j.error === 'string' ? j.error : null; // e.g. 'invalid_grant'
+    throw err;
   }
   return j;
 }
@@ -82,8 +85,14 @@ export async function refreshTokens() {
     try {
       saveTokens(await tokenCall(form));
     } catch (e) {
-      store.del(TOK_KEY); // refresh token expired/revoked — require a fresh sign-in
-      throw new Error('Your Google session has expired — please sign in again.');
+      // Only Google saying the refresh token is dead (expired, revoked, or the
+      // 7-day Testing-mode limit) ends the session. Being offline, a timeout or
+      // a 5xx must not throw away a still-valid token.
+      if (e.oauthError === 'invalid_grant') {
+        store.del(TOK_KEY);
+        throw new Error('Your Google session has expired — please sign in again.');
+      }
+      throw new Error(`Couldn't refresh your Google session (${e.message}). Check your connection and press Refresh.`);
     } finally {
       refreshing = null;
     }

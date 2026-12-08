@@ -95,10 +95,13 @@ const sampleDate = (st) => (st.civilTime ? civilToIso(st.civilTime) : null)
   || (st.physicalTime ? isoDate(new Date(st.physicalTime)) : null);
 // The API lists newest first, so "last write wins" kept the EARLIEST reading
 // of a day. Keep the reading with the latest time instead.
-// Readings with only a civil time are ordered by that wall-clock time; on a
-// tie the first one listed (the newest, as the API lists them) is kept.
+// Readings are ordered by local wall-clock time (civil time where given, else
+// the physical time on this browser's clock), so mixed readings compare on
+// one clock; on a tie the first listed (the newest, as the API lists them) wins.
 function keepLatest(byDate, date, st, value) {
-  const t = Date.parse(st.physicalTime || '') || civilWallMs(st.civilTime) || 0;
+  const phys = Date.parse(st.physicalTime || '');
+  const t = civilWallMs(st.civilTime)
+    ?? (Number.isFinite(phys) ? phys - new Date(phys).getTimezoneOffset() * 60000 : 0);
   const prev = byDate.get(date);
   if (!prev || t > prev.t) byDate.set(date, { t, value });
 }

@@ -166,7 +166,7 @@ export function buildMetricDetail(body, key) {
       fmt: (v) => Charts.fmtNum(v, cfg.dec || 0), dots: cfg.dots, area: true, height: 300,
     });
   }
-  appendTable(body, ['Date', cfg.title], [...series].reverse().map((r) => [r.date, cfg.fmt(r.value)]), cfg.title);
+  appendTable(body, ['Date', cfg.title], [...series].reverse().map((r) => [r.date, r.value == null ? '—' : cfg.fmt(r.value)]), cfg.title);
 }
 
 // ---------- detail pages (hash-routed: #m/steps, #m/sleep, …) ----------

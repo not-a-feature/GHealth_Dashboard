@@ -23,14 +23,28 @@ function offsetAt(civ, phys) {
   const off = (wall - new Date(phys).getTime()) / 60000;
   return Number.isFinite(off) && Math.abs(off) <= 14 * 60 ? Math.round(off / 15) * 15 : null;
 }
+// A google.protobuf.Duration offset such as "18000s" / "-21600s" → minutes.
+function durOffset(d) {
+  if (d == null) return null;
+  const sec = typeof d === 'object' ? Number(d.seconds || 0) : parseFloat(String(d));
+  return Number.isFinite(sec) && Math.abs(sec) <= 14 * 3600 ? Math.round(sec / 900) * 15 : null;
+}
+// Sleep intervals carry startUtcOffset/endUtcOffset rather than civil times;
+// prefer those, then derive from civil times.
 function intervalOffsetMin(iv) {
-  const end = offsetAt(iv.civilEndTime, iv.endTime);
-  return end != null ? end : offsetAt(iv.civilStartTime, iv.startTime);
+  const end = durOffset(iv.endUtcOffset) ?? offsetAt(iv.civilEndTime, iv.endTime);
+  return end != null ? end : durOffset(iv.startUtcOffset) ?? offsetAt(iv.civilStartTime, iv.startTime);
 }
 // The start can differ from the end across a DST change (or a flight).
 function intervalStartOffsetMin(iv) {
-  const start = offsetAt(iv.civilStartTime, iv.startTime);
+  const start = durOffset(iv.startUtcOffset) ?? offsetAt(iv.civilStartTime, iv.startTime);
   return start != null ? start : intervalOffsetMin(iv);
+}
+// Night's date = the local (recorded-zone) date it ended on.
+function localEndDate(iv) {
+  const off = intervalOffsetMin(iv);
+  if (!iv.endTime || off == null) return null;
+  return new Date(new Date(iv.endTime).getTime() + off * 60000).toISOString().slice(0, 10);
 }
 
 export function normalizeSleep(points, startIso, endIso) {
@@ -40,7 +54,7 @@ export function normalizeSleep(points, startIso, endIso) {
     const s = p.sleep || unionOf(p);
     if (!s) continue;
     const iv = s.interval || {};
-    let date = civilToIso(iv.civilEndTime);
+    let date = civilToIso(iv.civilEndTime) || localEndDate(iv);
     if (!date && iv.endTime) date = isoDate(new Date(iv.endTime));
     if (!date || date < startIso || date > endIso) continue;
     const sum = s.summary || {};

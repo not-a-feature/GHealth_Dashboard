@@ -71,7 +71,7 @@ export function fetchers(todayIso, startIso, endExIso) {
       return normalizeBodyFat(points, startIso, todayIso);
     }),
 
-    sleep: metric(`sleep3:${startIso}:${todayIso}`, async () => {
+    sleep: metric(`sleep4:${startIso}:${todayIso}`, async () => {
       const startUtc = padUtc(startIso, -1);
       const endUtc = padUtc(endExIso, 1);
       const filters = [

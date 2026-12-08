@@ -14,7 +14,9 @@ const durLabel = (min) => {
 // the top), sessions are placed on an hours-since-previous-noon scale so
 // nights that straddle midnight stay contiguous.
 // sessions: [{dateIso, startMs, endMs}] (naps/extra sessions get their own bar)
-export function sleepSchedule(container, { sessions, height = 240, color }) {
+// nightDates: every date that has a night in the totals, so nights the
+// chart can't place are listed below it instead of silently missing.
+export function sleepSchedule(container, { sessions, height = 240, color, nightDates = [] }) {
   const ses = (sessions || []).filter((s) => s.endMs > s.startMs);
   if (!ses.length) return emptyNote(container, 'No sleep sessions in this range.');
   const { svg, pw, ph } = frame(container, height);
@@ -30,8 +32,10 @@ export function sleepSchedule(container, { sessions, height = 240, color }) {
     const anchor = Date.parse(s.dateIso + 'T00:00:00Z') - 86400000;
     return (toWall(ms, offsetMin(s, ms)) - anchor) / 3600000;
   };
-  const bars = ses.map((s) => ({ s, y0: rel(s, s.startMs), y1: rel(s, s.endMs) }))
-    .filter((b) => b.y0 >= 12 && b.y1 <= 44); // drop nonsense timestamps
+  const all = ses.map((s) => ({ s, y0: rel(s, s.startMs), y1: rel(s, s.endMs) }));
+  const inWindow = (b) => b.y0 >= 12 && b.y1 <= 44; // noon the day before … 8 pm
+  const bars = all.filter(inWindow);
+  noteMissing(container, all.filter((b) => !inWindow(b)), nightDates, new Set(ses.map((s) => s.dateIso)));
   if (!bars.length) return emptyNote(container, 'No sleep sessions in this range.');
   const lo = Math.floor(Math.min(...bars.map((b) => b.y0)) - 0.5);
   const hi = Math.ceil(Math.max(...bars.map((b) => b.y1)) + 0.5);
@@ -87,4 +91,33 @@ export function sleepSchedule(container, { sessions, height = 240, color }) {
       'text-anchor': 'middle', class: 'axis-text',
     }, svg).textContent = shortDate(dates[i]);
   }
+}
+
+// List nights the schedule can't draw, with the reason, under the chart.
+function noteMissing(container, outside, nightDates, sessionDates) {
+  const lines = [];
+  for (const d of nightDates) {
+    if (!sessionDates.has(d)) lines.push([d, `${longDate(d)}: no start/end times in the sleep record`]);
+  }
+  for (const b of outside) {
+    if (b.s.nap) continue;
+    const off = offsetMin(b.s, b.s.startMs) / 60;
+    lines.push([b.s.dateIso, `${longDate(b.s.dateIso)}: ${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)} `
+      + `(UTC${off >= 0 ? '+' : ''}${off}) falls outside the chart's noon-to-8 pm window`]);
+  }
+  if (!lines.length) return;
+  const det = document.createElement('details');
+  det.className = 'fineprint schedule-missing';
+  const sum = document.createElement('summary');
+  sum.textContent = `${lines.length} night${lines.length > 1 ? 's' : ''} not shown in the schedule`;
+  det.appendChild(sum);
+  const ul = document.createElement('ul');
+  for (const [, text] of lines.sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const li = document.createElement('li');
+    li.textContent = text;
+    ul.appendChild(li);
+  }
+  det.appendChild(ul);
+  // after the chart, once it has rendered
+  queueMicrotask(() => container.appendChild(det));
 }

@@ -106,7 +106,7 @@ export function buildMetricDetail(body, key) {
       sh3.className = 'detail-section-title';
       sh3.textContent = 'Sleep schedule';
       body.appendChild(sh3);
-      Charts.sleepSchedule(cardWrap(body), { sessions, color: 'var(--sleep-light)' });
+      Charts.sleepSchedule(cardWrap(body), { sessions, color: 'var(--sleep-light)', nightDates: days.map((d) => d.date) });
     }
     const cb = cardWrap(body);
     Charts.stackedColumns(cb, {

@@ -79,6 +79,19 @@ export function normalizeSleep(points, startIso, endIso) {
         nap,
         segments,
       });
+    } else if (civilWallMs(iv.civilStartTime) != null && civilWallMs(iv.civilEndTime) != null) {
+      // Only civil (wall-clock) times: still place the session on the
+      // schedule. Treating wall time as UTC with offset 0 makes the charts
+      // show exactly the recorded clock times.
+      sessions.push({
+        dateIso: date,
+        startMs: civilWallMs(iv.civilStartTime),
+        endMs: civilWallMs(iv.civilEndTime),
+        tzOffsetMin: 0,
+        tzStartOffsetMin: 0,
+        nap,
+        segments: [],
+      });
     }
   }
   sessions.sort((a, b) => (a.dateIso + a.startMs < b.dateIso + b.startMs ? -1 : 1));

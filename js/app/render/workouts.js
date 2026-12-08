@@ -26,6 +26,7 @@ function setDistOptions(minKm) {
   }
   const best = steps.reduce((a, n) => (Math.abs(n * toKm - minKm) < Math.abs(a * toKm - minKm) ? n : a), steps[0]);
   sel.value = String(best * toKm);
+  return best * toKm;
 }
 
 const durFmt = (sec) => {
@@ -337,7 +338,11 @@ export function renderWorkouts() {
   const f = woFilter();
   $('#wo-hide-short').checked = f.on;
   $('#wo-min-dur').value = String(f.minMin);
-  setDistOptions(f.minKm);
+  const shownKm = setDistOptions(f.minKm);
+  if (shownKm !== f.minKm) { // e.g. a 1 km cutoff shown as "0.5 mi": filter by what's shown
+    f.minKm = shownKm;
+    store.set(WO_FILTER_KEY, { ...woFilter(), minKm: shownKm });
+  }
   $('#wo-limits').classList.toggle('hidden', !f.on);
   if (!D.exercise.ok) {
     const d = document.createElement('div');

@@ -50,7 +50,10 @@ const mapIsDark = () => {
   const t = document.documentElement.getAttribute('data-theme');
   return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 };
-const tileUrl = () => `https://{s}.basemaps.cartocdn.com/${mapIsDark() ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`;
+// OpenStreetMap's own tiles: no API key (CARTO's free basemaps now return
+// "API KEY REQUIRED" watermarks). OSM has no dark style, so dark mode
+// recolours the tiles with a CSS filter (.map-dark in styles.css).
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 // Leaflet writes colors as SVG attributes, where var(...) doesn't resolve.
 const resolveColor = (c, fallback) => {
@@ -72,10 +75,9 @@ export function routeMap(container, { points, color, height = 300 }) {
     if (!box.isConnected) return;
     const map = L.map(box, { scrollWheelZoom: false }); // wheel keeps scrolling the page
     map.attributionControl.setPrefix(false);
-    const tiles = L.tileLayer(tileUrl(), {
-      subdomains: 'abcd',
-      maxZoom: 20,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    L.tileLayer(TILE_URL, {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
     // swap the tile style when the app theme changes; self-cleans once the
     // map has left the DOM
@@ -85,12 +87,13 @@ export function routeMap(container, { points, color, height = 300 }) {
         mq.removeEventListener('change', retheme);
         return;
       }
-      tiles.setUrl(tileUrl());
+      box.classList.toggle('map-dark', mapIsDark());
     };
     const themeWatch = new MutationObserver(retheme);
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     const mq = matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', retheme);
+    retheme();
 
     const line = L.polyline(points.map((p) => [p.lat, p.lon]), {
       color: resolveColor(color, '#3b82f6'), weight: 3.5, opacity: 0.95, lineJoin: 'round', lineCap: 'round',

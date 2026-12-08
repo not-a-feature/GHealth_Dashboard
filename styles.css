@@ -388,6 +388,11 @@ svg.viz-spark { display: block; max-width: 100%; }
 /* progress ring sweep-in */
 .ring-arc { transition: stroke-dashoffset 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
 .ring-tip { transform-origin: 50% 50%; transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+/* very narrow phones: the theme button keeps its icon, drops the word */
+@media (max-width: 420px) {
+  #theme-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ring-arc, .ring-tip { transition: none; }
   .hero-dot { animation: none; }
@@ -500,6 +505,10 @@ svg.viz-spark { display: block; max-width: 100%; }
   .wo-metrics { gap: 10px; }
   .brand h1 { font-size: 16px; white-space: nowrap; }
   .brand-note { display: none; }
-  .topbar-inner { padding: 10px 14px 8px; }
+  .topbar-inner { padding: 10px 14px 8px; gap: 8px; }
+  .brand { min-width: 0; }
+  .brand h1 { overflow: hidden; text-overflow: ellipsis; }
+  .topbar-actions { gap: 6px; flex-shrink: 0; }
+  .ghost-btn { padding: 7px 11px; }
   .onboard-card { padding: 24px 22px 20px; margin: 2vh auto; }
 }

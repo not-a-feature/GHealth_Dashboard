@@ -86,22 +86,30 @@ async function fetchWorkoutHr(w) {
   });
 }
 
-// A google.api.HttpBody wraps the TCX as base64 in `data`; decode it to XML.
-// (Older/edge responses may inline the XML as a string instead.)
+// exportExerciseTcx's JSON response is ExportExerciseTcxResponse
+// {tcxData: "<TrainingCenterDatabase…"}. Reading only `data`/`body` (an
+// HttpBody shape) found nothing, so every route came back empty. HttpBody
+// and inline-string shapes are still accepted.
+const b64ToText = (b64) => {
+  const bin = atob(String(b64).replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, ''));
+  return new TextDecoder('utf-8').decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
+};
 function decodeHttpBody(body) {
   if (body == null) return '';
   if (typeof body === 'string') return body;
+  if (typeof body.tcxData === 'string') {
+    const t = body.tcxData.trimStart();
+    return t.startsWith('<') ? t : b64ToText(t);
+  }
   const b64 = body.data || body.body;
   if (!b64) return typeof body.contents === 'string' ? body.contents : '';
-  const bin = atob(String(b64).replace(/-/g, '+').replace(/_/g, '/'));
-  const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
-  return new TextDecoder('utf-8').decode(bytes);
+  return b64ToText(b64);
 }
 
 // GPS track via exportExerciseTcx. The raw `?alt=media` download endpoint
 // sends no CORS headers (the browser blocks reading it despite a 200), so we
 // request the default JSON response — served from the CORS-enabled API — which
-// returns an HttpBody wrapping the TCX as base64.
+// returns {tcxData} holding the TCX.
 const downsample = (arr, cap) => {
   if (arr.length <= cap) return arr;
   const step = Math.ceil(arr.length / cap);
@@ -113,9 +121,10 @@ const downsample = (arr, cap) => {
 async function fetchWorkoutRoute(w) {
   if (state.demo) return demoRoute(w);
   if (!w.id) throw new Error('no track reference on this activity');
-  return cached(`wotcx4:${w.id}`, 7 * 24 * 3600 * 1000, async () => {
+  return cached(`wotcx5:${w.id}`, 7 * 24 * 3600 * 1000, async () => {
     const body = await gh(
-      `/v4/users/me/dataTypes/exercise/dataPoints/${encodeURIComponent(w.id)}:exportExerciseTcx`,
+      // partialData: also return HR/distance trackpoints when there's no GPS
+      `/v4/users/me/dataTypes/exercise/dataPoints/${encodeURIComponent(w.id)}:exportExerciseTcx?partialData=true`,
     );
     const text = decodeHttpBody(body);
     const doc = new DOMParser().parseFromString(text, 'text/xml');

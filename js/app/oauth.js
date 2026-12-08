@@ -47,11 +47,14 @@ async function tokenCall(form, revoke = false) {
   return j;
 }
 
-function saveTokens(j) {
-  const prev = store.get(TOK_KEY) || {};
+// refresh: true → only update an existing session. A refresh that finishes
+// after sign-out (in this tab or another) must not bring the tokens back.
+function saveTokens(j, { refresh = false } = {}) {
+  const prev = store.get(TOK_KEY);
+  if (refresh && !prev) return;
   store.set(TOK_KEY, {
     access_token: j.access_token,
-    refresh_token: j.refresh_token || prev.refresh_token,
+    refresh_token: j.refresh_token || (prev && prev.refresh_token),
     expires_at: Date.now() + Math.max(60, (j.expires_in || 3600) - 120) * 1000,
   });
 }
@@ -83,7 +86,7 @@ export async function refreshTokens() {
     };
     if (cfg.clientSecret) form.client_secret = cfg.clientSecret;
     try {
-      saveTokens(await tokenCall(form));
+      saveTokens(await tokenCall(form), { refresh: true });
     } catch (e) {
       // Only Google saying the refresh token is dead (expired, revoked, or the
       // 7-day Testing-mode limit) ends the session. Being offline, a timeout or
@@ -109,13 +112,27 @@ export async function ensureToken() {
 
 export async function signOut() {
   const tok = store.get(TOK_KEY);
-  if (tok && tok.refresh_token) {
-    try { await tokenCall({ token: tok.refresh_token }, true); } catch { /* best effort */ }
-  }
+  // clear local data first, so a slow or hung revoke can't delay it
   store.del(TOK_KEY);
   store.del(CACHE_KEY);
+  if (tok && tok.refresh_token) {
+    // best effort, bounded: keepalive lets it finish after the reload
+    await Promise.race([
+      fetch(REVOKE_URL, {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: tok.refresh_token }).toString(),
+      }).catch(() => {}),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]);
+  }
   // Reload instead of just switching views: that drops the health data held
   // in memory and the rendered DOM, and cancels loads still in flight (which
   // could otherwise re-render the dashboard or re-fill the cache).
   location.replace(location.pathname);
 }
+
+// Signed out in another tab: drop this tab's in-memory data too.
+window.addEventListener('storage', (ev) => {
+  if (ev.key === TOK_KEY && ev.newValue === null && ev.oldValue) location.replace(location.pathname);
+});

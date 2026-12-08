@@ -26,10 +26,10 @@ export function fetchers(todayIso, startIso, endExIso) {
         ['beatsPerMinute'],
       ).filter((r) => r.date >= startIso && r.date <= todayIso)),
 
-    hrv: metric(`hrv:${startIso}:${todayIso}`, async () =>
+    hrv: metric(`hrv2:${startIso}:${todayIso}`, async () =>
       dailyTypeToSeries(
         await listPoints('daily-heart-rate-variability', dateFilters('daily-heart-rate-variability', startIso, endExIso)),
-        ['averageHeartRateVariabilityMilliseconds', 'deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds'],
+        ['averageHeartRateVariabilityMilliseconds'], { strict: true },
       ).filter((r) => r.date >= startIso && r.date <= todayIso)),
 
     spo2: metric(`spo2:${startIso}:${todayIso}`, async () =>

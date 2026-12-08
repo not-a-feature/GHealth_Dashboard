@@ -152,14 +152,17 @@ export function rollupToSeries(points) {
   return out.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-export function dailyTypeToSeries(points, preferred) {
+// strict: only the named fields count — never "any numeric field", which for
+// HRV could silently swap in deep-sleep RMSSD or entropy.
+export function dailyTypeToSeries(points, preferred, { strict = false } = {}) {
   const out = [];
   for (const p of points) {
     const u = unionOf(p);
     if (!u) continue;
     const date = civilToIso(u.date);
     if (!date) continue;
-    const value = pickValue(u, preferred);
+    const hit = preferred.find((k) => isNumLike(u[k]));
+    const value = hit ? Number(u[hit]) : (strict ? null : pickValue(u, preferred));
     if (value != null) out.push({ date, value });
   }
   const byDate = new Map(out.map((r) => [r.date, r]));

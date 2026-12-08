@@ -4,6 +4,13 @@ import { dailyRollup, listPoints, rollupToSeries, dailyTypeToSeries } from './ap
 import { dateFilters, timeFilters } from './filters.js';
 import { normalizeSleep, normalizeWeight, normalizeExercise, normalizeIntradayHr, normalizeBodyFat, normalizeHrZones } from './normalize.js';
 
+// Physical-time bounds are padded by the largest UTC offset (±14 h): a day's
+// samples recorded in another time zone (travel) fall outside the viewer's
+// own midnight-to-midnight window. Normalizers then keep only the samples
+// whose civil (local) date is in range.
+const PAD_MS = 14 * 3600 * 1000;
+const padUtc = (d, dir) => new Date(d.getTime() + dir * PAD_MS).toISOString();
+
 export function fetchers(todayIso, startIso, endExIso) {
   const today = parseIso(todayIso);
   return {
@@ -53,17 +60,17 @@ export function fetchers(todayIso, startIso, endExIso) {
     hrzones: metric(`hrzones2:${startIso}:${todayIso}`, async () =>
       normalizeHrZones(await dailyRollup('time-in-heart-rate-zone', startIso, endExIso), startIso, todayIso)),
 
-    bodyfat: metric(`bodyfat2:${startIso}:${todayIso}`, async () => {
-      const startUtc = parseIso(startIso).toISOString();
-      const endUtc = parseIso(endExIso).toISOString();
+    bodyfat: metric(`bodyfat3:${startIso}:${todayIso}`, async () => {
+      const startUtc = padUtc(parseIso(startIso), -1);
+      const endUtc = padUtc(parseIso(endExIso), 1);
       const filters = timeFilters('body-fat', 'sample_time.physical_time', startUtc, endUtc);
       const points = await listPoints('body-fat', filters);
       return normalizeBodyFat(points, startIso, todayIso);
     }),
 
-    sleep: metric(`sleep2:${startIso}:${todayIso}`, async () => {
-      const startUtc = parseIso(startIso).toISOString();
-      const endUtc = parseIso(endExIso).toISOString();
+    sleep: metric(`sleep3:${startIso}:${todayIso}`, async () => {
+      const startUtc = padUtc(parseIso(startIso), -1);
+      const endUtc = padUtc(parseIso(endExIso), 1);
       const filters = [
         ...timeFilters('sleep', 'interval.civil_end_time', `${startIso}T00:00:00`, `${endExIso}T00:00:00`),
         ...timeFilters('sleep', 'interval.civil_end_time', startIso, endExIso),
@@ -73,17 +80,17 @@ export function fetchers(todayIso, startIso, endExIso) {
       return normalizeSleep(points, startIso, todayIso);
     }),
 
-    weight: metric(`weight2:${startIso}:${todayIso}`, async () => {
-      const startUtc = parseIso(startIso).toISOString();
-      const endUtc = parseIso(endExIso).toISOString();
+    weight: metric(`weight3:${startIso}:${todayIso}`, async () => {
+      const startUtc = padUtc(parseIso(startIso), -1);
+      const endUtc = padUtc(parseIso(endExIso), 1);
       const filters = timeFilters('weight', 'sample_time.physical_time', startUtc, endUtc);
       const points = await listPoints('weight', filters);
       return normalizeWeight(points, startIso, todayIso);
     }),
 
-    exercise: metric(`exercise:${startIso}:${todayIso}`, async () => {
-      const startUtc = parseIso(startIso).toISOString();
-      const endUtc = parseIso(endExIso).toISOString();
+    exercise: metric(`exercise2:${startIso}:${todayIso}`, async () => {
+      const startUtc = padUtc(parseIso(startIso), -1);
+      const endUtc = padUtc(parseIso(endExIso), 1);
       const filters = [
         ...timeFilters('exercise', 'interval.start_time', startUtc, endUtc),
         ...timeFilters('exercise', 'interval.civil_start_time', `${startIso}T00:00:00`, `${endExIso}T00:00:00`),
@@ -92,11 +99,11 @@ export function fetchers(todayIso, startIso, endExIso) {
       return normalizeExercise(points, startIso, endExIso);
     }),
 
-    hrToday: metric(`hr:${todayIso}`, async () => {
-      const startUtc = today.toISOString();
-      const endUtc = addDays(today, 1).toISOString();
+    hrToday: metric(`hr2:${todayIso}`, async () => {
+      const startUtc = padUtc(today, -1);
+      const endUtc = padUtc(addDays(today, 1), 1);
       const filters = timeFilters('heart-rate', 'sample_time.physical_time', startUtc, endUtc);
-      const points = await listPoints('heart-rate', filters, { pageSize: 10000, maxPages: 4 });
+      const points = await listPoints('heart-rate', filters, { pageSize: 10000, maxPages: 8 });
       return normalizeIntradayHr(points, todayIso);
     }),
   };

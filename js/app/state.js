@@ -13,10 +13,22 @@ export const state = {
 
 export const isPending = (e) => !!(e && e.pending);
 
+// "updated 4:05 PM" only claims what actually loaded: sources that failed are
+// counted and named (optional charts hide themselves when empty, so without
+// this a failed fetch would look exactly like "no data").
 export function updateStatus() {
-  $('#data-status').textContent = state.pendingCount > 0
+  const el = $('#data-status');
+  const D = state.data || {};
+  const failed = Object.entries(D).filter(([, e]) => e && typeof e === 'object' && e.ok === false && !e.pending);
+  let text = state.pendingCount > 0
     ? 'loading…'
     : (state.loadedAt ? `updated ${state.loadedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : '');
+  if (failed.length && state.pendingCount === 0) {
+    text += ` · ${failed.length} source${failed.length > 1 ? 's' : ''} failed`;
+    el.title = failed.map(([k, e]) => `${k}: ${String((e.err && e.err.message) || e.err)}`).join('\n');
+  } else el.removeAttribute('title');
+  el.textContent = text;
+  el.classList.toggle('status-warn', failed.length > 0 && state.pendingCount === 0);
 }
 
 // Which dashboard sections each metric feeds, so a finished fetch only

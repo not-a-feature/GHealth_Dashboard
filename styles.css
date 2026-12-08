@@ -513,3 +513,6 @@ svg.viz-spark { display: block; max-width: 100%; }
   .ghost-btn { padding: 7px 11px; }
   .onboard-card { padding: 24px 22px 20px; margin: 2vh auto; }
 }
+
+/* status line when some data sources failed to load */
+.status-warn { color: var(--bad); cursor: help; }

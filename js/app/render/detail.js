@@ -194,7 +194,11 @@ export function route() {
   const key = m && m[1];
   if (key && (key === 'sleep' || METRIC_DETAILS[key])) return showDetailPage(key);
   const wm = location.hash.match(/^#w\/(.+)$/);
-  if (wm && state.data.exercise && state.data.exercise.ok) return showWorkoutPage(decodeURIComponent(wm[1]));
+  if (wm && state.data.exercise && state.data.exercise.ok) {
+    let key = wm[1];
+    try { key = decodeURIComponent(key); } catch { /* malformed bookmark: use as is */ }
+    return showWorkoutPage(key);
+  }
   if (wm && isPending(state.data.exercise)) return; // workouts still loading — stay put, route() re-runs when they land
   state.currentDetail = null;
   state.currentWorkout = null;

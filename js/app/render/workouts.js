@@ -55,7 +55,8 @@ const findWorkout = (list, key) => {
   const k = String(key);
   const byId = list.findIndex((w) => w.id != null && String(w.id) === k);
   if (byId >= 0) return list[byId];
-  return /^\d+$/.test(k) ? list[Number(k)] : null;
+  const m = /^i?(\d+)$/.exec(k); // "i3" from our links; bare "3" from ?wo= demo links
+  return m ? list[Number(m[1])] : null;
 };
 
 // Heart rate during one activity, bucketed per minute of the workout.
@@ -412,7 +413,7 @@ export function renderWorkouts() {
     if (w.kcal != null) metric(Charts.fmtNum(w.kcal), 'kcal');
     if (w.avgHr != null) metric(Charts.fmtNum(w.avgHr), 'bpm');
     row.appendChild(right);
-    row.addEventListener('click', () => goWorkout(w.id != null ? w.id : all.indexOf(w)));
+    row.addEventListener('click', () => goWorkout(w.id != null ? w.id : 'i' + all.indexOf(w)));
     wrap.appendChild(row);
   }
   if (shown.length > visible.length) {

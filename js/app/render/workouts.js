@@ -55,6 +55,8 @@ const findWorkout = (list, key) => {
   const k = String(key);
   const byId = list.findIndex((w) => w.id != null && String(w.id) === k);
   if (byId >= 0) return list[byId];
+  const merged = list.find((w) => (w.dupIds || []).some((d) => String(d) === k)); // link to a merged duplicate
+  if (merged) return merged;
   const m = /^i?(\d+)$/.exec(k); // "i3" from our links; bare "3" from ?wo= demo links
   return m ? list[Number(m[1])] : null;
 };
@@ -378,9 +380,11 @@ export function renderWorkouts() {
     (w.durSec != null && w.durSec < f.minMin * 60)
     || (w.distanceKm != null && w.distanceKm < f.minKm);
   const shown = f.on ? all.filter((w) => !isShort(w)) : all;
-  $('#workouts-sub').textContent = f.on && shown.length !== all.length
+  const dups = all.reduce((n, w) => n + (w.dupIds ? w.dupIds.length : 0), 0);
+  $('#workouts-sub').textContent = (f.on && shown.length !== all.length
     ? `${shown.length} of ${all.length} in the last 90 days (short ones hidden)`
-    : `${all.length} in the last 90 days`;
+    : `${all.length} in the last 90 days`)
+    + (dups ? ` · ${dups} duplicate${dups > 1 ? 's' : ''} merged` : '');
   if (!shown.length) {
     const d = document.createElement('div');
     d.className = 'empty-note card';

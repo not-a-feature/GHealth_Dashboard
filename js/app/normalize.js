@@ -275,5 +275,43 @@ export function normalizeExercise(points, startIso, endExIso) {
   }
   // newest first: by date, then start instant (timeStr is "09:52 AM" text,
   // which sorted mornings above afternoons)
-  return out.sort((a, b) => (a.dateIso !== b.dateIso ? (a.dateIso < b.dateIso ? 1 : -1) : b.startMs - a.startMs));
+  return dedupeWorkouts(out).sort((a, b) => (a.dateIso !== b.dateIso ? (a.dateIso < b.dateIso ? 1 : -1) : b.startMs - a.startMs));
+}
+
+// The same activity often arrives twice: once from the watch (calories and
+// heart rate) and once "bare" (no calories, no heart rate, a looser window —
+// likely the phone's own detection). Drop a bare record when a watch record
+// overlaps at least half of the shorter of the two; if the bare one is more
+// than twice as long, only when it's the same kind of activity (a 4 h
+// strength log isn't a copy of a 24 min walk inside it). The kept record
+// lists the dropped ids in `dupIds` so old links still resolve.
+const family = (name) => {
+  const n = String(name || '').toLowerCase();
+  if (/walk|hik/.test(n)) return 'walk';
+  if (/run|jog/.test(n)) return 'run';
+  if (/strength|weight/.test(n)) return 'strength';
+  if (/bik|cycl/.test(n)) return 'bike';
+  return n;
+};
+export function dedupeWorkouts(list) {
+  const rich = (w) => w.kcal != null || w.avgHr != null;
+  const span = (w) => w.endMs - w.startMs;
+  const watch = list.filter((w) => rich(w) && w.startMs != null && w.endMs > w.startMs);
+  const drop = new Set();
+  for (const b of list) {
+    if (rich(b) || b.startMs == null || !(b.endMs > b.startMs)) continue;
+    let best = null, bestOv = 0;
+    for (const r of watch) {
+      const ov = Math.min(b.endMs, r.endMs) - Math.max(b.startMs, r.startMs);
+      if (ov <= 0 || ov < 0.5 * Math.min(span(b), span(r))) continue;
+      if (span(b) > 2 * span(r) && family(b.name) !== family(r.name)) continue;
+      if (ov > bestOv) { best = r; bestOv = ov; }
+    }
+    if (best) {
+      drop.add(b);
+      best.dupIds = [...(best.dupIds || []), b.id].filter((x) => x != null);
+      if (best.hasGps == null && b.hasGps != null) best.hasGps = b.hasGps;
+    }
+  }
+  return list.filter((w) => !drop.has(w));
 }

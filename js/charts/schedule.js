@@ -70,24 +70,26 @@ export function sleepSchedule(container, { sessions, height = 240, color, nightD
     const hgt = Math.max(2, Y(b.y1) - y);
     const r = Math.min(barW / 2, hgt / 2);
     const kind = b.s.nap ? 'nap' : 'night';
+    // a session that crossed time zones names both clocks (a flight nap can
+    // "end" at an earlier local time than it started)
+    const z = (m) => `UTC${m >= 0 ? '+' : '−'}${Math.abs(m / 60)}`;
+    const cross = Number.isFinite(b.s.tzStartOffsetMin) && Number.isFinite(b.s.tzOffsetMin)
+      && b.s.tzStartOffsetMin !== b.s.tzOffsetMin;
+    const span = cross
+      ? `${clock(b.s, b.s.startMs)} (${z(b.s.tzStartOffsetMin)}) – ${clock(b.s, b.s.endMs)} (${z(b.s.tzOffsetMin)})`
+      : `${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)}`;
     const rect = E('rect', {
       x, y, width: barW, height: hgt, rx: r,
       // naps: same colour, faded and outlined, so they don't read as nights
       style: `fill:${color || 'var(--sleep-light)'}` + (b.s.nap ? ';fill-opacity:0.35;stroke:var(--sleep-light);stroke-width:1' : ''),
       class: 'bar-hit', tabindex: 0,
-      'aria-label': `${longDate(b.s.dateIso)}: ${kind}, ${clock(b.s, b.s.startMs)} to ${clock(b.s, b.s.endMs)}`,
+      'aria-label': `${longDate(b.s.dateIso)}: ${kind}, ${span}`,
     }, svg);
     const show = () => {
       rect.classList.add('lift');
       tip.show(x + barW / 2, y, (el) => {
         tipTitle(el, longDate(b.s.dateIso) + (b.s.nap ? ' · nap' : ''));
-        // a night that crossed time zones: name both clocks
-        const z = (m) => `UTC${m >= 0 ? '+' : '−'}${Math.abs(m / 60)}`;
-        const cross = Number.isFinite(b.s.tzStartOffsetMin) && Number.isFinite(b.s.tzOffsetMin)
-          && b.s.tzStartOffsetMin !== b.s.tzOffsetMin;
-        tipRow(el, { color: color || 'var(--sleep-light)', value: cross
-          ? `${clock(b.s, b.s.startMs)} (${z(b.s.tzStartOffsetMin)}) – ${clock(b.s, b.s.endMs)} (${z(b.s.tzOffsetMin)})`
-          : `${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)}` });
+        tipRow(el, { color: color || 'var(--sleep-light)', value: span });
         tipRow(el, { value: durLabel((b.s.endMs - b.s.startMs) / 60000), name: 'in bed' });
       });
     };

@@ -340,7 +340,8 @@ export function showWorkoutPage(key) {
       // so ask for a re-consent instead of silently hiding the card.
       // hide only for answers that mean "no track for this workout"
       const msg = String((e && e.message) || '');
-      const noTrack = e.status === 404 || (e.status === 400 && /no (gps|location|track|tcx)|not (found|available)/i.test(msg));
+      const noTrack = e.status === 404
+        || (e.status === 400 && /\bno (gps|location|track|tcx|route)\b|\b(gps|location|track|tcx|route)( data)? (is )?not (found|available)\b/i.test(msg));
       if (noTrack && w.hasGps !== true) { map.remove(); return; }
       map.setHidden(false);
       if (e.status === 403) {

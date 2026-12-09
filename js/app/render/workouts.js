@@ -341,7 +341,9 @@ export function showWorkoutPage(key) {
       // hide only for answers that mean "no track for this workout"
       const msg = String((e && e.message) || '');
       const noTrack = e.status === 404
-        || (e.status === 400 && /\bno (gps|location|track|tcx|route)\b|\b(gps|location|track|tcx|route)( data)? (is )?not (found|available)\b/i.test(msg));
+        // explicit "this workout has no track" phrases only; "No location
+        // permission" or "No route to upstream" are real errors and show
+        || (e.status === 400 && /\bno (gps|location|track|route) data\b|\bno tcx\b|\b(gps data|location data|track data|route data|tcx)( is)? not (found|available)\b/i.test(msg));
       if (noTrack && w.hasGps !== true) { map.remove(); return; }
       map.setHidden(false);
       if (e.status === 403) {

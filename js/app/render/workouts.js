@@ -310,7 +310,7 @@ export function showWorkoutPage(key) {
       if (e.status === 403) {
         paint(map, (b) => Charts.emptyNote(b, 'GPS routes need the location permission — please sign out and sign in again to grant it.'));
       } else {
-        paint(map, (b) => Charts.emptyNote(b, `Couldn't load the GPS route (${String((e && e.message) || e)}).`));
+        paint(map, (b) => Charts.emptyNote(b, `Couldn't load the GPS route (${String((e && e.message) || e).replace(/\.$/, '')}).`));
       }
     });
   }

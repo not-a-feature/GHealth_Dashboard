@@ -38,7 +38,7 @@ export function niceStep(raw) {
   const p = 10 ** Math.floor(Math.log10(raw));
   const n = raw / p;
   // 2.5 only at whole-number scales: 0.25 steps print as 94.8 / 95.3 at one decimal
-  const s = n <= 1 ? 1 : n <= 2 ? 2 : (n <= 2.5 && p >= 1) ? 2.5 : n <= 5 ? 5 : 10;
+  const s = n <= 1 ? 1 : n <= 2 ? 2 : (n <= 2.5 && p >= 10) ? 2.5 : n <= 5 ? 5 : 10;
   return s * p;
 }
 
@@ -132,6 +132,13 @@ export function frame(container, height) {
 }
 
 export function drawYAxis(svg, scale, ph, pw, fmt) {
+  // if the caller's format rounds a tick (47.5 → "48"), print the step's own decimals
+  const step = scale.ticks.length > 1 ? scale.ticks[1] - scale.ticks[0] : 1;
+  const dec = Math.min(3, Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (step / 10 ** Math.floor(Math.log10(step)) % 1 ? 1 : 0)));
+  const num = (str) => Number(String(str).replace(/[^\d.\-−]/g, '').replace('−', '-'));
+  // (a difference under one step is rounding; bigger ones are unit changes like 360 → "6h" or 1200 → "1.2k")
+  const lossy = scale.ticks.some((t) => { const d = Math.abs(num(fmt(t)) - t); return d > step / 100 && d < step; });
+  if (lossy) fmt = (t) => fmtNum(t, dec);
   for (const t of scale.ticks) {
     const y = M.t + ph - ((t - scale.lo) / (scale.hi - scale.lo)) * ph;
     if (t !== scale.lo) E('line', { x1: M.l, x2: M.l + pw, y1: y, y2: y, class: 'gridline' }, svg);

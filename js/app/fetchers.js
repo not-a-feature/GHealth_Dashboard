@@ -91,7 +91,7 @@ export function fetchers(todayIso, startIso, endExIso) {
       return normalizeWeight(points, startIso, todayIso);
     }),
 
-    exercise: metric(`exercise6:${startIso}:${todayIso}`, async () => {
+    exercise: metric(`exercise7:${startIso}:${todayIso}`, async () => {
       const startUtc = padUtc(startIso, -1);
       const endUtc = padUtc(endExIso, 1);
       const filters = [
@@ -101,7 +101,10 @@ export function fetchers(todayIso, startIso, endExIso) {
       // 25 per page is the API max; 8 pages capped the list at 200 workouts
       // (~4 weeks for someone who logs walks), so allow up to 1,000
       const points = await listPoints('exercise', filters, { pageSize: 25, maxPages: 40 });
-      return normalizeExercise(points, startIso, endExIso);
+      const list = normalizeExercise(points, startIso, endExIso);
+      // the cache stores plain JSON, so mark the cut-off on the oldest item
+      if (points.truncated && list.length) list[list.length - 1].listCutoff = true;
+      return list;
     }),
 
     hrToday: metric(`hr2:${todayIso}`, async () => {

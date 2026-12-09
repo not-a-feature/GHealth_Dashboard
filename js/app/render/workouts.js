@@ -214,6 +214,16 @@ export function showWorkoutPage(key) {
     { label: 'active zone minutes', value: w.azm != null ? Charts.fmtNum(w.azm) + ' min' : null },
     { label: 'elevation gain', value: w.elevM != null ? Charts.fmtNum(U.elev(w.elevM)) + ' ' + U.elevUnit() : null },
   ]);
+  if (w.dups && w.dups.length) {
+    // the copies merged into this one, so nothing they recorded is hidden
+    const note = document.createElement('p');
+    note.className = 'fineprint';
+    note.textContent = 'Also recorded by another source (merged here): ' + w.dups.map((d) => [
+      `${d.name} ${d.timeStr || ''}`.trim(), durFmt(d.durSec), distFmt(d.distanceKm),
+      d.steps != null ? Charts.fmtNum(d.steps) + ' steps' : null,
+    ].filter(Boolean).join(' · ')).join('; ') + '.';
+    body.appendChild(note);
+  }
 
   // Each async section can remove itself (title + card) when it turns out
   // there is no data for it, instead of showing a "no data" note.
@@ -386,7 +396,8 @@ export function renderWorkouts() {
   $('#workouts-sub').textContent = (f.on && shown.length !== all.length
     ? `${shown.length} of ${all.length} in the last 90 days (short ones hidden)`
     : `${all.length} in the last 90 days`)
-    + (dups ? ` · ${dups} duplicate${dups > 1 ? 's' : ''} merged` : '');
+    + (dups ? ` · ${dups} duplicate${dups > 1 ? 's' : ''} merged` : '')
+    + (all.some((w) => w.listCutoff) ? ` · list incomplete: Google had more, oldest shown is ${Charts.shortDate(all[all.length - 1].dateIso)}` : '');
   if (!shown.length) {
     const d = document.createElement('div');
     d.className = 'empty-note card';

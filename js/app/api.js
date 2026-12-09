@@ -70,6 +70,8 @@ export async function listPoints(dataType, filters, { pageSize = 1000, maxPages 
     token = page.nextPageToken;
     pages++;
   }
+  // more pages existed than we fetched: callers can say the list is partial
+  if (token) out.truncated = true;
   return out;
 }
 

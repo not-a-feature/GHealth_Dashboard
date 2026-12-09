@@ -263,8 +263,9 @@ export function showWorkoutPage(key) {
       series: [{ name: 'Heart rate', color: 'var(--c-hr)', values: grid.map((m) => (bySlot.has(m) ? bySlot.get(m) : null)) }],
       unit: 'bpm', area: true, height: 240, zones: HR_ZONES,
     }));
-  }).catch(() => {
-    if (hr.box.isConnected) hr.remove();
+  }).catch((e) => {
+    // say it failed rather than silently dropping the section
+    if (hr.box.isConnected) paint(hr, (b) => Charts.emptyNote(b, `Couldn't load heart rate (${String((e && e.message) || e).replace(/\.$/, '')}).`));
   });
 
   if (w.distanceKm != null && w.distanceKm > 0.05) {

@@ -167,6 +167,14 @@ export function buildMetricDetail(body, key) {
   const series = cfg.conv ? convSeries(entry.v, cfg.conv) : entry.v; // display units
   if (!series.length) return Charts.emptyNote(body);
   statRow(body, seriesStats(series, cfg.fmt));
+  if ((key === 'weight' || key === 'bodyfat') && series.length < 5) {
+    // sparse scale data is usually a sync gap upstream, not a dashboard bug
+    const note = document.createElement('p');
+    note.className = 'fineprint';
+    note.textContent = `Only ${series.length} reading${series.length === 1 ? '' : 's'} reached Google Health in the last 90 days. `
+      + 'Smart-scale apps (e.g. Withings) send weigh-ins through Health Connect; any that never synced there can’t appear here.';
+    body.appendChild(note);
+  }
   const cb = cardWrap(body);
   if (cfg.kind === 'column') {
     const byDate = new Map(series.map((r) => [r.date, r.value]));

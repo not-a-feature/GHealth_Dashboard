@@ -25,5 +25,6 @@ export async function cached(key, ttlMs, fn) {
 // paint) alongside a loader that always fetches fresh and updates the cache.
 export const metric = (key, loader) => ({
   cached: cacheGet(key),
+  cachedAt: (cacheLoad()[key] || {}).t, // when that saved copy was fetched
   load: async () => { const v = await loader(); cachePut(key, v); return v; },
 });

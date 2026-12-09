@@ -16,6 +16,15 @@ export const isPending = (e) => !!(e && e.pending);
 // "updated 4:05 PM" only claims what actually loaded: sources that failed are
 // counted and named (optional charts hide themselves when empty, so without
 // this a failed fetch would look exactly like "no data").
+// oldest fetch time among the saved copies still on screen
+const savedLabel = (failed) => {
+  const ts = failed.map(([k]) => state.data[k] && state.data[k].savedAt).filter(Boolean);
+  if (!ts.length) return 'earlier';
+  const d = new Date(Math.min(...ts));
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return (sameDay ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ')
+    + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+};
 export function updateStatus() {
   const el = $('#data-status');
   const D = state.data || {};
@@ -28,7 +37,7 @@ export function updateStatus() {
   if (failed.length && state.pendingCount === 0) {
     text = text
       ? `${text} · ${failed.length} source${failed.length > 1 ? 's' : ''} failed`
-      : `couldn't refresh ${failed.length} source${failed.length > 1 ? 's' : ''} · showing saved data`;
+      : `couldn't refresh ${failed.length} source${failed.length > 1 ? 's' : ''} · showing data saved ${savedLabel(failed)}`;
     el.title = failed.map(([k, e]) => `${k}: ${String((e.err && e.err.message) || e.err)}`).join('\n');
   } else el.removeAttribute('title');
   el.textContent = text;
@@ -82,7 +91,7 @@ export async function loadData() {
   const keys = Object.keys(f);
   const data = { todayIso, startIso };
   for (const k of keys) {
-    data[k] = f[k].cached !== undefined ? { ok: true, v: f[k].cached, stale: true } : { pending: true };
+    data[k] = f[k].cached !== undefined ? { ok: true, v: f[k].cached, stale: true, savedAt: f[k].cachedAt } : { pending: true };
   }
   state.data = data;
   state.pendingCount = keys.length;

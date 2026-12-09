@@ -3,7 +3,38 @@ import { ensureToken, refreshTokens } from './oauth.js';
 import { API_BASE, TOK_KEY } from './constants.js';
 
 // ---------- Google Health API ----------
-export async function gh(path, { method = 'GET', body } = {}) {
+// The API has a per-minute, per-user request quota. A long custom range turns
+// into hundreds of requests, so run at most MAX_INFLIGHT at a time and, on a
+// 429 / RESOURCE_EXHAUSTED, wait (Retry-After, else growing backoff that
+// outlasts the one-minute window) and try again.
+const MAX_INFLIGHT = 4;
+let inflight = 0;
+const waiting = [];
+async function slot(fn) {
+  if (inflight >= MAX_INFLIGHT) await new Promise((res) => waiting.push(res));
+  inflight++;
+  try { return await fn(); } finally {
+    inflight--;
+    const next = waiting.shift();
+    if (next) next();
+  }
+}
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+const BACKOFF_MS = [5000, 15000, 30000, 60000];
+const isQuota = (e) => e.status === 429 || /quota exceeded|RESOURCE_EXHAUSTED/i.test(e.message || '');
+
+export async function gh(path, opts = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await slot(() => ghOnce(path, opts));
+    } catch (e) {
+      if (!isQuota(e) || attempt >= BACKOFF_MS.length) throw e;
+      await sleep(e.retryAfterMs || BACKOFF_MS[attempt]);
+    }
+  }
+}
+
+async function ghOnce(path, { method = 'GET', body } = {}) {
   let token = await ensureToken();
   const doFetch = () => fetch(API_BASE + path, {
     method,
@@ -24,6 +55,8 @@ export async function gh(path, { method = 'GET', body } = {}) {
     const msg = (j.error && (j.error.message || j.error.status)) || `HTTP ${r.status}`;
     const err = new Error(msg);
     err.status = r.status;
+    const ra = Number(r.headers.get('Retry-After'));
+    if (ra > 0) err.retryAfterMs = Math.min(ra, 90) * 1000;
     throw err;
   }
   return j;

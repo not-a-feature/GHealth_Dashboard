@@ -51,16 +51,19 @@ export function stackedColumns(container, { data, series, height = 230, fmt, uni
       'text-anchor': 'middle', class: 'axis-text',
     }, svg).textContent = shortDate(data[i].date);
   }
+  // a day with no record at all (parts {}) is "no reading", not zeros
+  const missing = (i) => !data[i].parts || !series.some((sd) => data[i].parts[sd.key] != null);
   for (let i = 0; i < n; i++) {
-    const label = series
+    const label = missing(i) ? 'no reading' : series
       .map((sd) => `${sd.name} ${fmt(data[i].parts[sd.key] || 0)}`)
       .join(', ');
+    const click = onBarClick && !missing(i);
     const hit = E('rect', {
       x: M.l + i * band, y: M.t, width: band, height: ph,
-      fill: 'transparent', class: 'bar-hit' + (onBarClick ? ' bar-click' : ''), tabindex: 0,
+      fill: 'transparent', class: 'bar-hit' + (click ? ' bar-click' : ''), tabindex: 0,
       'aria-label': `${titleFmt(data[i].date)}: ${label}`,
     }, svg);
-    if (onBarClick) {
+    if (click) {
       hit.addEventListener('click', () => onBarClick(i));
       hit.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onBarClick(i); }
@@ -70,6 +73,7 @@ export function stackedColumns(container, { data, series, height = 230, fmt, uni
       colGroups[i].classList.add('lift');
       tip.show(M.l + i * band + band / 2, M.t + 10, (el) => {
         tipTitle(el, titleFmt(data[i].date));
+        if (missing(i)) { tipRow(el, { value: 'No reading' }); return; }
         for (let s = series.length - 1; s >= 0; s--) {
           const sd = series[s];
           tipRow(el, { color: sd.color, value: fmt(data[i].parts[sd.key] || 0), name: sd.name });

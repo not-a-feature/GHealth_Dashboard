@@ -31,11 +31,21 @@ export function tileTrend(container, values, dayLabels, color) {
   E('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': '0.38' }, grad);
   E('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': '0.04' }, grad);
 
-  let d = '';
-  idx.forEach((i, k) => { d += (k ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(values[i]).toFixed(1); });
+  let d = '';      // full path: area fill
+  let solid = '';  // consecutive days
+  let gap = '';    // jumps over missing days, drawn dashed
+  idx.forEach((i, k) => {
+    const xy = X(i).toFixed(1) + ',' + Y(values[i]).toFixed(1);
+    d += (k ? 'L' : 'M') + xy;
+    if (k && i - idx[k - 1] > 1) {
+      gap += 'M' + X(idx[k - 1]).toFixed(1) + ',' + Y(values[idx[k - 1]]).toFixed(1) + 'L' + xy;
+      solid += 'M' + xy;
+    } else solid += (k ? 'L' : 'M') + xy;
+  });
   const first = idx[0], last = idx[idx.length - 1];
   E('path', { d: `${d}L${X(last).toFixed(1)},${baseY}L${X(first).toFixed(1)},${baseY}Z`, style: `fill:url(#${uid})` }, plot);
-  E('path', { d, fill: 'none', style: `stroke:${color};stroke-width:2;stroke-linecap:round;stroke-linejoin:round` }, plot);
+  E('path', { d: solid, fill: 'none', style: `stroke:${color};stroke-width:2;stroke-linecap:round;stroke-linejoin:round` }, plot);
+  if (gap) E('path', { d: gap, fill: 'none', class: 'gap-bridge', style: `stroke:${color};stroke-width:1.5;stroke-dasharray:2 3;opacity:0.6` }, plot);
   // dots ride on top of the clip so their surface ring is never cut off
   for (const i of idx) {
     const isLast = i === last;

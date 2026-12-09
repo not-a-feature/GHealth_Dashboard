@@ -133,12 +133,17 @@ export function seriesStats(series, fmt) {
     const from = isoDate(addDays(parseIso(l.date), -(days - 1)));
     return vals.filter((r) => r.date >= from);
   };
+  // Averages are over the days that have a reading; say how many when that's
+  // fewer than the window, so 1 weigh-in doesn't pose as a 30-day average.
+  const n = (arr, days) => (arr.length < days ? ` (${arr.length} reading${arr.length === 1 ? '' : 's'})` : '');
+  const w7 = since(7), w30 = since(30); // 90 = the dashboard's fetch range
+  const all = vals.length < 90 ? ` (${vals.length} reading${vals.length === 1 ? '' : 's'})` : '';
   return [
     { label: `latest (${Charts.shortDate(l.date)})`, value: fmt(l.value) },
-    { label: 'avg, last 7 days', value: fmt(avg(since(7))) },
-    { label: '30-day avg', value: fmt(avg(since(30))) },
-    { label: '90-day min', value: fmt(Math.min(...vals.map((r) => r.value))) },
-    { label: '90-day max', value: fmt(Math.max(...vals.map((r) => r.value))) },
+    { label: 'avg, last 7 days' + n(w7, 7), value: fmt(avg(w7)) },
+    { label: '30-day avg' + n(w30, 30), value: fmt(avg(w30)) },
+    { label: 'lowest recorded day' + all, value: fmt(Math.min(...vals.map((r) => r.value))) },
+    { label: 'highest recorded day' + all, value: fmt(Math.max(...vals.map((r) => r.value))) },
   ];
 }
 

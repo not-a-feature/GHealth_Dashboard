@@ -186,7 +186,7 @@ function paceSplits(samples, unitM = 1000) {
   if (restM >= 200) {
     const t = s[s.length - 1].tMs;
     out.push({
-      label: (totalM / unitM).toFixed(1),
+      label: '+' + (restM / unitM).toFixed(2), // the final partial split's own length
       secPerKm: ((t - prevT) / 1000) * (1000 / restM),
     });
   }
@@ -285,8 +285,9 @@ export function showWorkoutPage(key) {
           color: 'var(--c-azm)', height: 220,
           fmt: (v) => paceFmt(v) || '—',
           // ticks without the unit: "10:44 /mi" doesn't fit the axis margin
-          axisFmt: (v) => (paceFmt(v) || '').replace(/\s*\/(mi|km)$/, '') || '—',
-          xFmt: (lab) => lab, titleFmt: (lab) => `${U.splitName()} ${lab}`,
+          axisFmt: (v) => (paceFmt(v) || '').replace(/\s*\/(mi|km)$/, ''),
+          xFmt: (lab) => (lab[0] === '+' ? `last ${lab.slice(1)}` : lab),
+          titleFmt: (lab) => (lab[0] === '+' ? `Final ${lab.slice(1)} ${U.distUnit()}` : `${U.splitName()} ${lab}`),
         }));
       } else pace.remove();
 

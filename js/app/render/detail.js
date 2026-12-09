@@ -87,6 +87,8 @@ export function buildMetricDetail(body, key) {
       const h3 = document.createElement('h3');
       h3.className = 'detail-section-title';
       h3.textContent = `Night of ${Charts.longDate(selDate)}`;
+      const nightSrc = [...new Set(sessions.filter((s) => s.dateIso === selDate && !s.nap && s.source).map((s) => s.source))];
+      if (nightSrc.length) h3.textContent += ` · ${nightSrc.join(', ')}`;
       const hint = document.createElement('span');
       hint.className = 'night-hint';
       hint.textContent = ' — click a bar below to see another night';
@@ -111,6 +113,20 @@ export function buildMetricDetail(body, key) {
       sh3.textContent = 'Sleep schedule';
       body.appendChild(sh3);
       Charts.sleepSchedule(cardWrap(body), { sessions, color: 'var(--sleep-light)', nightDates: days.map((d) => d.date) });
+      // which apps/devices recorded these sessions, with date spans
+      const bySrc = new Map();
+      for (const s of sessions) {
+        const k = s.source || 'Unknown source';
+        const e = bySrc.get(k) || { n: 0, first: s.dateIso, last: s.dateIso };
+        e.n += 1; if (s.dateIso < e.first) e.first = s.dateIso; if (s.dateIso > e.last) e.last = s.dateIso;
+        bySrc.set(k, e);
+      }
+      const src = document.createElement('p');
+      src.className = 'fineprint sleep-sources';
+      src.textContent = 'Recorded by: ' + [...bySrc.entries()].sort((a, b) => b[1].n - a[1].n)
+        .map(([k, e]) => `${k} (${e.n} session${e.n === 1 ? '' : 's'}, ${Charts.shortDate(e.first)}${e.first !== e.last ? `–${Charts.shortDate(e.last)}` : ''})`)
+        .join('; ');
+      if (sessions.some((x) => x.source)) body.appendChild(src); // nothing to say if the API gave no sources
     }
     const cb = cardWrap(body);
     Charts.stackedColumns(cb, {

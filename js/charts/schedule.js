@@ -83,7 +83,7 @@ export function sleepSchedule(container, { sessions, height = 240, color, nightD
       // naps: same colour, faded and outlined, so they don't read as nights
       style: `fill:${color || 'var(--sleep-light)'}` + (b.s.nap ? ';fill-opacity:0.35;stroke:var(--sleep-light);stroke-width:1' : ''),
       class: 'bar-hit', tabindex: 0,
-      'aria-label': `${longDate(b.s.dateIso)}: ${kind}, ${span}`,
+      'aria-label': `${longDate(b.s.dateIso)}: ${kind}, ${span}${b.s.source ? `, from ${b.s.source}` : ''}`,
     }, svg);
     const show = () => {
       rect.classList.add('lift');
@@ -91,6 +91,7 @@ export function sleepSchedule(container, { sessions, height = 240, color, nightD
         tipTitle(el, longDate(b.s.dateIso) + (b.s.nap ? ' · nap' : ''));
         tipRow(el, { color: color || 'var(--sleep-light)', value: span });
         tipRow(el, { value: durLabel((b.s.endMs - b.s.startMs) / 60000), name: 'in bed' });
+        if (b.s.source) tipRow(el, { value: b.s.source, name: 'source' });
       });
     };
     const hide = () => { rect.classList.remove('lift'); tip.hide(); };

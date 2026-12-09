@@ -47,6 +47,33 @@ function localEndDate(iv) {
   return new Date(new Date(iv.endTime).getTime() + off * 60000).toISOString().slice(0, 10);
 }
 
+// Where a point came from, for display: the device if named, else the app,
+// else the platform it was uploaded through. null if the API gave nothing.
+const PLATFORMS = {
+  FITBIT: 'Fitbit', HEALTH_CONNECT: 'Health Connect', HEALTH_KIT: 'Apple Health', FIT: 'Google Fit',
+  FITBIT_WEB_API: 'Fitbit Web API', NEST: 'Nest', GOOGLE_WEB_API: 'Google Health API',
+  GOOGLE_PARTNER_INTEGRATION: 'Google partner',
+};
+const APPS = {
+  'com.google.android.apps.fitness': 'Google Fit', 'com.fitbit.FitbitMobile': 'Fitbit', 'com.google.fitbit': 'Fitbit',
+  'com.urbandroid.sleep': 'Sleep as Android', 'com.whoop.android': 'WHOOP', 'dev.psmith.whoopimport': 'WHOOP Importer',
+  'com.samsung.android.wear.shealth': 'Samsung Health', 'com.sec.android.app.shealth': 'Samsung Health',
+  'com.ouraring.oura': 'Oura', 'com.withings.wiscale2': 'Withings', 'com.google.android.apps.healthdata': 'Health Connect',
+};
+const FORM = { FITNESS_BAND: 'band', WATCH: 'watch', PHONE: 'phone', RING: 'ring', SMART_DISPLAY: 'smart display', TABLET: 'tablet' };
+export function sourceLabel(ds) {
+  if (!ds || typeof ds !== 'object') return null;
+  const dev = ds.device || {};
+  const name = (dev.displayName || '').trim()
+    || [dev.manufacturer, FORM[dev.formFactor]].filter(Boolean).join(' ').trim();
+  const pkg = ds.application && ds.application.packageName;
+  const app = pkg ? (APPS[pkg] || pkg) : null;
+  const plat = PLATFORMS[ds.platform] || null;
+  const via = app || plat;
+  if (name && via && !name.toLowerCase().includes(via.toLowerCase())) return `${name} · ${via}`;
+  return name || via || null;
+}
+
 export function normalizeSleep(points, startIso, endIso) {
   const days = new Map(); // date -> {deep,light,rem,awake, asleep, inPeriod}
   const sessions = []; // every session keeps its raw stage segments for the hypnogram
@@ -91,6 +118,7 @@ export function normalizeSleep(points, startIso, endIso) {
         tzOffsetMin: intervalOffsetMin(iv), // null → charts fall back to the browser's zone
         tzStartOffsetMin: intervalStartOffsetMin(iv),
         nap,
+        source: sourceLabel(p.dataSource),
         segments,
       });
     } else if (civilWallMs(iv.civilStartTime) != null && civilWallMs(iv.civilEndTime) != null) {
@@ -104,6 +132,7 @@ export function normalizeSleep(points, startIso, endIso) {
         tzOffsetMin: 0,
         tzStartOffsetMin: 0,
         nap,
+        source: sourceLabel(p.dataSource),
         segments: [],
       });
     }

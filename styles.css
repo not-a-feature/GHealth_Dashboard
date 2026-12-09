@@ -530,3 +530,7 @@ svg.viz-spark { display: block; max-width: 100%; }
 .range-pop input[type="date"] { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border, #ccc); background: var(--surface); color: inherit; }
 .range-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .range-pop .fineprint:empty { display: none; }
+
+.range-btn { display: inline-flex; align-items: center; gap: 6px; }
+.range-icon { flex: none; }
+.range-caret { font-size: 10px; opacity: .6; }

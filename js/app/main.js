@@ -102,7 +102,7 @@ wireWorkoutFilters();
 function syncRangeButton() {
   const r = customRange();
   const f = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  $('#btn-range').textContent = r ? `${f(r.from)} – ${f(r.to)}` : 'Last 90 days';
+  $('#range-label').textContent = r ? `${f(r.from)} – ${f(r.to)}` : 'Last 90 days';
 }
 function setRangeOpen(open) {
   $('#range-form').classList.toggle('hidden', !open);

@@ -244,10 +244,19 @@ export function normalizeExercise(points, startIso, endExIso) {
       const t = iv.civilStartTime.time;
       timeStr = `${String(t.hours || 0).padStart(2, '0')}:${String(t.minutes || 0).padStart(2, '0')}`;
     } else if (iv.startTime) {
+      // the clock where it was recorded (startUtcOffset), else this browser's
+      const off = durOffset(iv.startUtcOffset);
       const d = new Date(iv.startTime);
-      dateIso = dateIso || isoDate(d);
-      timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-    }    if (!dateIso || dateIso < startIso || dateIso >= endExIso) continue;
+      if (off != null) {
+        const wall = new Date(d.getTime() + off * 60000);
+        dateIso = dateIso || wall.toISOString().slice(0, 10);
+        timeStr = wall.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+      } else {
+        dateIso = dateIso || isoDate(d);
+        timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      }
+    }
+    if (!dateIso || dateIso < startIso || dateIso >= endExIso) continue;
     let durSec = parseDuration(ex.activeDuration);
     if (durSec == null && iv.startTime && iv.endTime) {
       durSec = (new Date(iv.endTime) - new Date(iv.startTime)) / 1000;

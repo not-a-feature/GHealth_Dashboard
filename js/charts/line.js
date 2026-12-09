@@ -5,6 +5,7 @@ export function lineChart(container, {
   labels, series, height = 210, fmt = (v) => fmtNum(v, 0), unit = '',
   area = false, zeroBase = false, dots = false, endLabel = true,
   tickLabels = null, titleForIndex = null, zones = null, onBarClick = null,
+  tickIdx = null, // explicit x-tick indexes (e.g. clock-aligned), else ~evenly spaced
 }) {
   const all = series.flatMap((s) => s.values);
   if (!all.some((v) => v != null)) return emptyNote(container);
@@ -35,7 +36,7 @@ export function lineChart(container, {
   }
 
   const ticks = tickLabels || labels.map(shortDate);
-  for (const i of xTickIndexes(n)) {
+  for (const i of tickIdx || xTickIndexes(n)) {
     const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
     E('text', { x: X(i), y: M.t + ph + 16, 'text-anchor': anchor, class: 'axis-text' }, svg)
       .textContent = ticks[i];
@@ -77,6 +78,7 @@ export function lineChart(container, {
       // split each segment at the zone boundaries it crosses, coloring every
       // piece by the band its midpoint lands in
       for (let a = 0; a < pts.length - 1; a++) {
+        if (pts[a + 1] - pts[a] > 1) continue; // missing samples: leave a gap
         const v0 = s.values[pts[a]], v1 = s.values[pts[a + 1]];
         const x0 = X(pts[a]), y0 = Y(v0), x1 = X(pts[a + 1]), y1 = Y(v1);
         const lo = Math.min(v0, v1), hi = Math.max(v0, v1);

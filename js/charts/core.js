@@ -37,7 +37,8 @@ export function niceStep(raw) {
   if (raw <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(raw));
   const n = raw / p;
-  const s = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+  // 2.5 only at whole-number scales: 0.25 steps print as 94.8 / 95.3 at one decimal
+  const s = n <= 1 ? 1 : n <= 2 ? 2 : (n <= 2.5 && p >= 1) ? 2.5 : n <= 5 ? 5 : 10;
   return s * p;
 }
 

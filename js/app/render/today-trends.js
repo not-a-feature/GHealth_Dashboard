@@ -25,14 +25,21 @@ export function renderTodayCharts() {
     });
   }
   const slotLabel = (slot) => `${String(Math.floor(slot / 60)).padStart(2, '0')}:${String(slot % 60).padStart(2, '0')}`;
+  // one slot per 5 minutes from midnight to the latest sample: missing
+  // samples stay empty (not squeezed out) and ticks sit on the hour
+  const bySlot = new Map(pts.map((p) => [p.slot, p.value]));
+  const grid = [];
+  for (let t = 0; t <= pts[pts.length - 1].slot; t += 5) grid.push(t);
+  const tickIdx = grid.map((t, i) => (t % 180 === 0 ? i : -1)).filter((i) => i >= 0);
   makeCard(wrap, {
     title: 'Heart rate today',
-    sub: '5-minute averages',
+    sub: `5-minute averages through ${slotLabel(grid[grid.length - 1])} · colours are fixed bands at 114 / 138 / 162 bpm`,
     render: (body) => Charts.lineChart(body, {
-      labels: pts.map((p) => String(p.slot)),
-      tickLabels: pts.map((p) => slotLabel(p.slot)),
-      titleForIndex: (i) => slotLabel(pts[i].slot),
-      series: [{ name: 'Heart rate', color: css('--c-hr'), values: pts.map((p) => p.value) }],
+      labels: grid.map(String),
+      tickLabels: grid.map(slotLabel),
+      tickIdx,
+      titleForIndex: (i) => slotLabel(grid[i]),
+      series: [{ name: 'Heart rate', color: css('--c-hr'), values: grid.map((t) => (bySlot.has(t) ? bySlot.get(t) : null)) }],
       unit: 'bpm', area: true, height: 200, endLabel: true, zones: HR_ZONES,
     }),
     table: () => ({ head: ['Time', 'bpm'], rows: pts.map((p) => [slotLabel(p.slot), String(p.value)]) }),

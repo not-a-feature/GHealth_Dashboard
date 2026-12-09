@@ -253,11 +253,14 @@ export function showWorkoutPage(key) {
   fetchWorkoutHr(w).then((pts) => {
     if (!hr.box.isConnected) return;
     if (!pts.length) return hr.remove();
+    // one slot per minute of the activity; minutes without samples stay empty
+    const bySlot = new Map(pts.map((p) => [p.slot, p.value]));
+    const grid = [...Array(pts[pts.length - 1].slot + 1).keys()];
     paint(hr, (b) => Charts.lineChart(b, {
-      labels: pts.map((p) => String(p.slot)),
-      tickLabels: pts.map((p) => durLabel(p.slot)),
-      titleForIndex: (ix) => `${durLabel(pts[ix].slot)} in`,
-      series: [{ name: 'Heart rate', color: 'var(--c-hr)', values: pts.map((p) => p.value) }],
+      labels: grid.map(String),
+      tickLabels: grid.map(durLabel),
+      titleForIndex: (ix) => `${durLabel(grid[ix])} in`,
+      series: [{ name: 'Heart rate', color: 'var(--c-hr)', values: grid.map((m) => (bySlot.has(m) ? bySlot.get(m) : null)) }],
       unit: 'bpm', area: true, height: 240, zones: HR_ZONES,
     }));
   }).catch(() => {
@@ -300,7 +303,21 @@ export function showWorkoutPage(key) {
         }));
       } else pace.remove();
 
-      const alts = samples.filter((sm) => sm.altM != null);
+      // resample onto an even distance grid so the x axis is true distance
+      // (TCX samples are spaced by time, 0.2 m to 15 m apart)
+      const raw = samples.filter((sm) => sm.altM != null && sm.distM != null);
+      const alts = [];
+      if (raw.length >= 2) {
+        const d0 = raw[0].distM, d1 = raw[raw.length - 1].distM, N = 200;
+        let j = 0;
+        for (let k = 0; k <= N; k++) {
+          const d = d0 + ((d1 - d0) * k) / N;
+          while (j < raw.length - 2 && raw[j + 1].distM < d) j++;
+          const a = raw[j], b = raw[j + 1];
+          const f = b.distM > a.distM ? Math.min(1, Math.max(0, (d - a.distM) / (b.distM - a.distM))) : 0;
+          alts.push({ distM: d, altM: a.altM + (b.altM - a.altM) * f });
+        }
+      }
       if (alts.length >= 2) {
         const startM = alts[0].distM;
         const kmLab = (sm) => distFmt((sm.distM - startM) / 1000, 1);

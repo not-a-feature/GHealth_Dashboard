@@ -338,7 +338,9 @@ export function showWorkoutPage(key) {
       elev.remove();
       // 403 = the token predates the location scope — data may well exist,
       // so ask for a re-consent instead of silently hiding the card.
-      const noTrack = e.status === 404 || e.status === 400;
+      // hide only for answers that mean "no track for this workout"
+      const msg = String((e && e.message) || '');
+      const noTrack = e.status === 404 || (e.status === 400 && /no (gps|location|track|tcx)|not (found|available)/i.test(msg));
       if (noTrack && w.hasGps !== true) { map.remove(); return; }
       map.setHidden(false);
       if (e.status === 403) {
@@ -404,7 +406,11 @@ export function renderWorkouts() {
   if (!all.length) {
     const d = document.createElement('div');
     d.className = 'empty-note card';
-    d.textContent = 'No workouts recorded in the last 90 days.';
+    // a failed refresh over a saved empty list is not "no workouts"
+    const re = D.exercise.refreshErr;
+    d.textContent = re
+      ? `Couldn't refresh workouts: ${String((re && re.message) || re)}`
+      : 'No workouts recorded in the last 90 days.';
     wrap.appendChild(d);
     return;
   }

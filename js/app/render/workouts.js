@@ -267,15 +267,14 @@ export function showWorkoutPage(key) {
     elev.setHidden(true);
     fetchWorkoutRoute(w).then(({ points, samples }) => {
       if (!map.box.isConnected) return;
-      map.setHidden(false);
       if (points.length >= 2) {
+        map.setHidden(false);
         paint(map, (b) => Charts.routeMap(b, { points, color: 'var(--c-steps)' }));
-      } else {
-        // say why instead of silently dropping the section
-        paint(map, (b) => Charts.emptyNote(b, w.hasGps === false
-          ? 'No GPS route: this activity was recorded without GPS (distance is estimated from steps).'
-          : 'No GPS route: Google returned no location points for this activity.'));
-      }
+      } else if (w.hasGps === true) {
+        // recorded with GPS but no points came back: say so
+        map.setHidden(false);
+        paint(map, (b) => Charts.emptyNote(b, 'No GPS route: Google returned no location points for this activity.'));
+      } else map.remove(); // treadmill / phone-estimated distance: no route to show
 
       const splits = paceSplits(samples, U.splitM());
       if (splits.length) {
@@ -310,6 +309,7 @@ export function showWorkoutPage(key) {
       elev.remove();
       // 403 = the token predates the location scope — data may well exist,
       // so ask for a re-consent instead of silently hiding the card.
+      if (e.status !== 403 && w.hasGps !== true) { map.remove(); return; }
       map.setHidden(false);
       if (e.status === 403) {
         paint(map, (b) => Charts.emptyNote(b, 'GPS routes need the location permission — please sign out and sign in again to grant it.'));

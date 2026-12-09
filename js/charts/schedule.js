@@ -51,8 +51,13 @@ export function sleepSchedule(container, { sessions, height = 240, color, nightD
       .textContent = hourLabel(h);
   }
 
-  // one band per distinct night, in date order
-  const dates = [...new Set(bars.map((b) => b.s.dateIso))].sort();
+  // one band per CALENDAR day from the first night to the last, so weeks
+  // without data show as empty space instead of being squeezed out
+  const seen = [...new Set([...bars.map((b) => b.s.dateIso), ...nightDates])].sort();
+  const dates = [];
+  for (let t = Date.parse(seen[0] + 'T00:00:00Z'); t <= Date.parse(seen[seen.length - 1] + 'T00:00:00Z'); t += 86400000) {
+    dates.push(new Date(t).toISOString().slice(0, 10));
+  }
   const band = pw / dates.length;
   const barW = Math.min(16, Math.max(3, band - 4));
   const xOf = new Map(dates.map((d, i) => [d, M.l + i * band + (band - barW) / 2]));
@@ -62,16 +67,25 @@ export function sleepSchedule(container, { sessions, height = 240, color, nightD
     const y = Y(b.y0);
     const hgt = Math.max(2, Y(b.y1) - y);
     const r = Math.min(barW / 2, hgt / 2);
+    const kind = b.s.nap ? 'nap' : 'night';
     const rect = E('rect', {
       x, y, width: barW, height: hgt, rx: r,
-      style: `fill:${color || 'var(--sleep-light)'}`, class: 'bar-hit', tabindex: 0,
-      'aria-label': `${longDate(b.s.dateIso)}: asleep ${clock(b.s, b.s.startMs)} to ${clock(b.s, b.s.endMs)}`,
+      // naps: same colour, faded and outlined, so they don't read as nights
+      style: `fill:${color || 'var(--sleep-light)'}` + (b.s.nap ? ';fill-opacity:0.35;stroke:var(--sleep-light);stroke-width:1' : ''),
+      class: 'bar-hit', tabindex: 0,
+      'aria-label': `${longDate(b.s.dateIso)}: ${kind}, ${clock(b.s, b.s.startMs)} to ${clock(b.s, b.s.endMs)}`,
     }, svg);
     const show = () => {
       rect.classList.add('lift');
       tip.show(x + barW / 2, y, (el) => {
-        tipTitle(el, longDate(b.s.dateIso));
-        tipRow(el, { color: color || 'var(--sleep-light)', value: `${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)}` });
+        tipTitle(el, longDate(b.s.dateIso) + (b.s.nap ? ' · nap' : ''));
+        // a night that crossed time zones: name both clocks
+        const z = (m) => `UTC${m >= 0 ? '+' : '−'}${Math.abs(m / 60)}`;
+        const cross = Number.isFinite(b.s.tzStartOffsetMin) && Number.isFinite(b.s.tzOffsetMin)
+          && b.s.tzStartOffsetMin !== b.s.tzOffsetMin;
+        tipRow(el, { color: color || 'var(--sleep-light)', value: cross
+          ? `${clock(b.s, b.s.startMs)} (${z(b.s.tzStartOffsetMin)}) – ${clock(b.s, b.s.endMs)} (${z(b.s.tzOffsetMin)})`
+          : `${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)}` });
         tipRow(el, { value: durLabel((b.s.endMs - b.s.startMs) / 60000), name: 'in bed' });
       });
     };
@@ -80,6 +94,13 @@ export function sleepSchedule(container, { sessions, height = 240, color, nightD
     rect.addEventListener('pointerleave', hide);
     rect.addEventListener('focus', show);
     rect.addEventListener('blur', hide);
+  }
+
+  if (bars.some((b) => b.s.nap)) {
+    const key = document.createElement('p');
+    key.className = 'fineprint';
+    key.textContent = 'Faded bars are naps.';
+    queueMicrotask(() => container.insertBefore(key, container.querySelector('.schedule-missing')));
   }
 
   // x-axis date ticks (~5)
@@ -100,16 +121,15 @@ function noteMissing(container, outside, nightDates, sessionDates) {
     if (!sessionDates.has(d)) lines.push([d, `${longDate(d)}: no start/end times in the sleep record`]);
   }
   for (const b of outside) {
-    if (b.s.nap) continue;
     const off = offsetMin(b.s, b.s.startMs) / 60;
-    lines.push([b.s.dateIso, `${longDate(b.s.dateIso)}: ${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)} `
+    lines.push([b.s.dateIso, `${longDate(b.s.dateIso)}${b.s.nap ? ' (nap)' : ''}: ${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)} `
       + `(UTC${off >= 0 ? '+' : ''}${off}) falls outside the chart's noon-to-8 pm window`]);
   }
   if (!lines.length) return;
   const det = document.createElement('details');
   det.className = 'fineprint schedule-missing';
   const sum = document.createElement('summary');
-  sum.textContent = `${lines.length} night${lines.length > 1 ? 's' : ''} not shown in the schedule`;
+  sum.textContent = `${lines.length} sleep session${lines.length > 1 ? 's' : ''} not shown in the schedule`;
   det.appendChild(sum);
   const ul = document.createElement('ul');
   for (const [, text] of lines.sort((a, b) => (a[0] < b[0] ? -1 : 1))) {

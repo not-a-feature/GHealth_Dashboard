@@ -91,14 +91,16 @@ export function fetchers(todayIso, startIso, endExIso) {
       return normalizeWeight(points, startIso, todayIso);
     }),
 
-    exercise: metric(`exercise3:${startIso}:${todayIso}`, async () => {
+    exercise: metric(`exercise4:${startIso}:${todayIso}`, async () => {
       const startUtc = padUtc(startIso, -1);
       const endUtc = padUtc(endExIso, 1);
       const filters = [
         ...timeFilters('exercise', 'interval.start_time', startUtc, endUtc),
         ...timeFilters('exercise', 'interval.civil_start_time', `${startIso}T00:00:00`, `${endExIso}T00:00:00`),
       ];
-      const points = await listPoints('exercise', filters, { pageSize: 25, maxPages: 8 });
+      // 25 per page is the API max; 8 pages capped the list at 200 workouts
+      // (~4 weeks for someone who logs walks), so allow up to 1,000
+      const points = await listPoints('exercise', filters, { pageSize: 25, maxPages: 40 });
       return normalizeExercise(points, startIso, endExIso);
     }),
 

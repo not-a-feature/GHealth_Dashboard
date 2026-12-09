@@ -32,8 +32,10 @@ export function sleepSchedule(container, { sessions, height = 240, color, nightD
     const anchor = Date.parse(s.dateIso + 'T00:00:00Z') - 86400000;
     return (toWall(ms, offsetMin(s, ms)) - anchor) / 3600000;
   };
-  const all = ses.map((s) => ({ s, y0: rel(s, s.startMs), y1: rel(s, s.endMs) }));
-  const inWindow = (b) => b.y0 >= 12 && b.y1 <= 44; // noon the day before … 8 pm
+  // start at the start clock, then add elapsed time: subtracting two
+  // different zones' clocks can make a cross-zone night negative
+  const all = ses.map((s) => { const y0 = rel(s, s.startMs); return { s, y0, y1: y0 + (s.endMs - s.startMs) / 3600000 }; });
+  const inWindow = (b) => b.y0 >= 12 && b.y1 <= 48; // noon the day before … midnight
   const bars = all.filter(inWindow);
   noteMissing(container, all.filter((b) => !inWindow(b)), nightDates, new Set(ses.map((s) => s.dateIso)));
   if (!bars.length) return emptyNote(container, 'No sleep sessions in this range.');

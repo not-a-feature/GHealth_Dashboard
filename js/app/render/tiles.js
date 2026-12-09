@@ -48,7 +48,7 @@ export function tile({ label, color, value, unit, delta, trend, note, onClick })
     pill.textContent = `${delta.dirUp ? '▲' : '▼'} ${delta.text}`;
     const rest = document.createElement('span');
     rest.className = 'delta-rest';
-    rest.textContent = delta.vs || 'vs 7-day avg';
+    rest.textContent = delta.vs || 'vs previous 7 days';
     d.append(pill, rest);
     t.appendChild(d);
   }
@@ -193,7 +193,7 @@ export function renderTiles() {
       value: fmtVal(l && l.value),
       delta: l && !today ? deltaFor(l.value, avg, deltaOpts) : null,
       trend: trendOf(series),
-      note: today ? `so far today${avg != null ? ` · 7-day avg ${fmtAvg(avg)}` : ''}` : asOf(l && l.date),
+      note: today ? `so far today${avg != null ? ` · prev 7 days avg ${fmtAvg(avg)}` : ''}` : asOf(l && l.date),
       onClick: () => goDetail(key),
     }));
   };

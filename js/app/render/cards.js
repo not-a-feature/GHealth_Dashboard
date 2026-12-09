@@ -135,7 +135,7 @@ export function seriesStats(series, fmt) {
   };
   return [
     { label: `latest (${Charts.shortDate(l.date)})`, value: fmt(l.value) },
-    { label: '7-day avg', value: fmt(avg(since(7))) },
+    { label: 'avg, last 7 days', value: fmt(avg(since(7))) },
     { label: '30-day avg', value: fmt(avg(since(30))) },
     { label: '90-day min', value: fmt(Math.min(...vals.map((r) => r.value))) },
     { label: '90-day max', value: fmt(Math.max(...vals.map((r) => r.value))) },

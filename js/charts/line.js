@@ -42,16 +42,25 @@ export function lineChart(container, {
   }
 
   for (const s of series) {
-    // build path, skipping nulls (gaps are honest; sparse series just connect points)
+    // build path, skipping nulls. Consecutive readings join with a solid
+    // line; a jump over missing days is drawn dashed so it doesn't read as
+    // measured (sparse series like weight still connect their points).
     let d = '';
+    let gapD = '';
     let started = false;
+    let prev = -1;
     const pts = [];
     for (let i = 0; i < n; i++) {
       const v = s.values[i];
       if (v == null) continue;
       pts.push(i);
-      d += (started ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1);
+      const xy = X(i).toFixed(1) + ',' + Y(v).toFixed(1);
+      if (started && i - prev > 1) {
+        gapD += 'M' + X(prev).toFixed(1) + ',' + Y(s.values[prev]).toFixed(1) + 'L' + xy;
+        d += 'M' + xy;
+      } else d += (started ? 'L' : 'M') + xy;
       started = true;
+      prev = i;
     }
     if (area && pts.length > 1) {
       // soft vertical gradient under the line — warmer, app-style fill
@@ -60,7 +69,8 @@ export function lineChart(container, {
       const grad = E('linearGradient', { id: gid, x1: '0', y1: '0', x2: '0', y2: '1' }, E('defs', {}, svg));
       E('stop', { offset: '0%', 'stop-color': areaColor, 'stop-opacity': '0.22' }, grad);
       E('stop', { offset: '100%', 'stop-color': areaColor, 'stop-opacity': '0.02' }, grad);
-      const areaD = d + `L${X(pts[pts.length - 1]).toFixed(1)},${M.t + ph}L${X(pts[0]).toFixed(1)},${M.t + ph}Z`;
+      const fullD = pts.map((i, k) => (k ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(s.values[i]).toFixed(1)).join('');
+      const areaD = fullD + `L${X(pts[pts.length - 1]).toFixed(1)},${M.t + ph}L${X(pts[0]).toFixed(1)},${M.t + ph}Z`;
       E('path', { d: areaD, style: `fill:url(#${gid})` }, svg);
     }
     if (zones) {
@@ -91,6 +101,12 @@ export function lineChart(container, {
         d, fill: 'none',
         style: `stroke:${s.color};stroke-width:2;stroke-linejoin:round;stroke-linecap:round`,
       }, svg);
+      if (gapD) {
+        E('path', {
+          d: gapD, fill: 'none', class: 'gap-bridge',
+          style: `stroke:${s.color};stroke-width:1.5;stroke-dasharray:3 4;opacity:0.6`,
+        }, svg);
+      }
     }
     // dots at every point when the range is short enough to read (app-style),
     // or whenever the caller asks for them

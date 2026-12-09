@@ -299,7 +299,7 @@ export function showWorkoutPage(key) {
           color: 'var(--c-azm)', height: 220,
           fmt: (v) => paceFmt(v) || '—',
           // ticks without the unit: "10:44 /mi" doesn't fit the axis margin
-          axisFmt: (v) => (paceFmt(v) || '').replace(/\s*\/(mi|km)$/, ''),
+          axisFmt: (v) => (v === 0 ? '0:00' : (paceFmt(v) || '').replace(/\s*\/(mi|km)$/, '')),
           xFmt: (lab) => (lab[0] === '+' ? `last ${lab.slice(1)}` : lab),
           titleFmt: (lab) => (lab[0] === '+' ? `Final ${lab.slice(1)} ${U.distUnit()}` : `${U.splitName()} ${lab}`),
         }));

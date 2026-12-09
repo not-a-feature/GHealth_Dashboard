@@ -8,7 +8,7 @@ export function stackedColumns(container, { data, series, height = 230, fmt, uni
   if (!totals.some((t) => t > 0)) return emptyNote(container);
   const { svg, pw, ph } = frame(container, height);
   const tip = makeTip(container);
-  const scale = hoursAxis ? hourScale(Math.max(...totals)) : yScale(totals, { zeroBase: true });
+  const scale = hoursAxis ? hourScale(Math.max(...totals)) : yScale(totals, { zeroBase: true, minStep: 1 }); // minutes: whole-minute ticks
   drawYAxis(svg, scale, ph, pw, hoursAxis ? (v) => `${Math.round(v / 60)}h` : fmt);
 
   const n = data.length;

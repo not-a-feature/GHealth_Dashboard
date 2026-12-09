@@ -43,20 +43,22 @@ export function niceStep(raw) {
 }
 
 // Domain [lo, hi] with clean tick values. zeroBase forces lo = 0.
-export function yScale(values, { zeroBase = false, tickCount = 4 } = {}) {
+// minStep: smallest tick step (1 for whole minutes, so ticks never repeat).
+export function yScale(values, { zeroBase = false, tickCount = 4, minStep = 0 } = {}) {
   const vals = values.filter((v) => v != null && !Number.isNaN(v));
   let min = vals.length ? Math.min(...vals) : 0;
   let max = vals.length ? Math.max(...vals) : 1;
   if (zeroBase) min = 0;
   if (min === max) { max = min + 1; if (!zeroBase) min = min - 1; }
   const pad = zeroBase ? 0 : (max - min) * 0.18;
-  const step = niceStep((max + (zeroBase ? max * 0.05 : pad) - (min - pad)) / tickCount);
+  const step = Math.max(minStep, niceStep((max + (zeroBase ? max * 0.05 : pad) - (min - pad)) / tickCount));
   const lo = zeroBase ? 0 : Math.floor((min - pad) / step) * step;
   let hi = lo + step * tickCount;
   while (hi < max) hi += step;
   const ticks = [];
-  for (let t = lo; t <= hi + step / 2; t += step) ticks.push(t);
-  return { lo, hi, ticks };
+  // computed from the index, not by repeated adding, so 0.2 steps stay exact
+  for (let k = 0; lo + k * step <= hi + step / 2; k++) ticks.push(Number((lo + k * step).toPrecision(12)));
+  return { lo, hi, ticks, step };
 }
 
 // ---- tooltip ------------------------------------------------------------
@@ -133,14 +135,15 @@ export function frame(container, height) {
 
 export function drawYAxis(svg, scale, ph, pw, fmt) {
   // if the caller's format rounds a tick (47.5 → "48"), print the step's own decimals
-  const step = scale.ticks.length > 1 ? scale.ticks[1] - scale.ticks[0] : 1;
-  const dec = Math.min(3, Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (step / 10 ** Math.floor(Math.log10(step)) % 1 ? 1 : 0)));
-  // Only plain-number labels are touched: "6h", "1.2k" or a pace "1:40" are
-  // custom formats and stay as the caller wrote them.
-  const plain = (str) => /^[−-]?[\d,]*\.?\d+$/.test(String(str));
+  const step = scale.step || (scale.ticks.length > 1 ? scale.ticks[1] - scale.ticks[0] : 1);
+  // decimals the step itself needs: 0.5 → 1, 0.2 → 1, 0.0005 → 4
+  const dec = Math.min(4, (String(Number(step.toPrecision(10))).split('.')[1] || '').length);
+  // If the caller's format collapses neighbouring ticks into the same label
+  // (55, 55, 56), it is rounding the step away: print the step's decimals.
+  // Comparing labels works in any locale or digit system; formats that keep
+  // ticks distinct ("6h", "10k", pace "1:40") are left as written.
   const labels = scale.ticks.map((t) => String(fmt(t)));
-  const shown = Math.max(0, ...labels.map((l) => (l.split('.')[1] || '').length));
-  if (labels.every(plain) && shown < dec) fmt = (t) => fmtNum(t, dec);
+  if (labels.some((l, i) => i && l === labels[i - 1])) fmt = (t) => fmtNum(t, dec);
   for (const t of scale.ticks) {
     const y = M.t + ph - ((t - scale.lo) / (scale.hi - scale.lo)) * ph;
     if (t !== scale.lo) E('line', { x1: M.l, x2: M.l + pw, y1: y, y2: y, class: 'gridline' }, svg);

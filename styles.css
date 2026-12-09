@@ -534,3 +534,7 @@ svg.viz-spark { display: block; max-width: 100%; }
 .range-btn { display: inline-flex; align-items: center; gap: 6px; }
 .range-icon { flex: none; }
 .range-caret { font-size: 10px; opacity: .6; }
+
+.range-years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.year-chip { font: inherit; font-size: 13px; padding: 6px 0; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; }
+.year-chip:hover, .year-chip:focus-visible { background: var(--border); }

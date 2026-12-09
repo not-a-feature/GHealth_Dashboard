@@ -120,6 +120,22 @@ $('#btn-range').addEventListener('click', () => setRangeOpen($('#range-form').cl
 for (const id of ['#range-from', '#range-to']) $(id).addEventListener('input', () => { $('#range-err').textContent = ''; });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') setRangeOpen(false); });
 document.addEventListener('click', (ev) => { if (!ev.target.closest('#range-menu')) setRangeOpen(false); });
+// one-click whole years (this year runs to today), newest first
+{
+  const now = new Date();
+  for (let y = now.getFullYear(); y >= now.getFullYear() - 7; y--) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'year-chip'; b.textContent = String(y);
+    b.addEventListener('click', () => {
+      $('#range-from').value = `${y}-01-01`;
+      $('#range-to').value = y === now.getFullYear()
+        ? `${y}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        : `${y}-12-31`;
+      $('#range-form').requestSubmit();
+    });
+    $('#range-years').appendChild(b);
+  }
+}
 $('#range-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const from = $('#range-from').value, to = $('#range-to').value;

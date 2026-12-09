@@ -127,7 +127,7 @@ function noteMissing(container, outside, nightDates, sessionDates) {
   for (const b of outside) {
     const off = offsetMin(b.s, b.s.startMs) / 60;
     lines.push([b.s.dateIso, `${longDate(b.s.dateIso)}${b.s.nap ? ' (nap)' : ''}: ${clock(b.s, b.s.startMs)} – ${clock(b.s, b.s.endMs)} `
-      + `(UTC${off >= 0 ? '+' : ''}${off}) falls outside the chart's noon-to-8 pm window`]);
+      + `(UTC${off >= 0 ? '+' : ''}${off}) falls outside the chart's noon-to-midnight window`]);
   }
   if (!lines.length) return;
   const det = document.createElement('details');

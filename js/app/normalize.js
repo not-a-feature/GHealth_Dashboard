@@ -273,5 +273,7 @@ export function normalizeExercise(points, startIso, endExIso) {
       hasGps: ex.exerciseMetadata && typeof ex.exerciseMetadata.hasGps === 'boolean' ? ex.exerciseMetadata.hasGps : null,
     });
   }
-  return out.sort((a, b) => ((b.dateIso + (b.timeStr || '')) < (a.dateIso + (a.timeStr || '')) ? -1 : 1));
+  // newest first: by date, then start instant (timeStr is "09:52 AM" text,
+  // which sorted mornings above afternoons)
+  return out.sort((a, b) => (a.dateIso !== b.dateIso ? (a.dateIso < b.dateIso ? 1 : -1) : b.startMs - a.startMs));
 }

@@ -247,8 +247,7 @@ export function normalizeExercise(points, startIso, endExIso) {
       const d = new Date(iv.startTime);
       dateIso = dateIso || isoDate(d);
       timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-    }
-    if (!dateIso || dateIso < startIso || dateIso >= endExIso) continue;
+    }    if (!dateIso || dateIso < startIso || dateIso >= endExIso) continue;
     let durSec = parseDuration(ex.activeDuration);
     if (durSec == null && iv.startTime && iv.endTime) {
       durSec = (new Date(iv.endTime) - new Date(iv.startTime)) / 1000;
@@ -296,6 +295,9 @@ const family = (name) => {
 export function dedupeWorkouts(list) {
   const rich = (w) => w.kcal != null || w.avgHr != null;
   const span = (w) => w.endMs - w.startMs;
+  // distances agree within `tol` (both must be known)
+  const distClose = (a, b, tol) => a.distanceKm > 0 && b.distanceKm > 0
+    && Math.abs(a.distanceKm - b.distanceKm) <= tol * Math.max(a.distanceKm, b.distanceKm);
   const watch = list.filter((w) => rich(w) && w.startMs != null && w.endMs > w.startMs);
   const drop = new Set();
   for (const b of list) {
@@ -304,13 +306,24 @@ export function dedupeWorkouts(list) {
     for (const r of watch) {
       const ov = Math.min(b.endMs, r.endMs) - Math.max(b.startMs, r.startMs);
       if (ov <= 0 || ov < 0.5 * Math.min(span(b), span(r))) continue;
-      if (span(b) > 2 * span(r) && family(b.name) !== family(r.name)) continue;
+      if (family(b.name) !== family(r.name)) {
+        // different activities (a walk logged during a gym session) are kept
+        // apart unless the distances say it's the same outing
+        if (!distClose(b, r, 0.15)) continue;
+      } else if (b.distanceKm > 0 && r.distanceKm > 0) {
+        // much longer window covering more ground: not just a copy
+        if (span(b) > 1.5 * span(r) && !distClose(b, r, 0.4)) continue;
+      } else if (span(b) > 2.5 * span(r)) {
+        continue; // no distances to compare (e.g. strength): only near-matches
+      }
       if (ov > bestOv) { best = r; bestOv = ov; }
     }
     if (best) {
       drop.add(b);
       best.dupIds = [...(best.dupIds || []), b.id].filter((x) => x != null);
       if (best.hasGps == null && b.hasGps != null) best.hasGps = b.hasGps;
+      if (best.steps == null && b.steps != null) best.steps = b.steps;
+      if (best.distanceKm == null && b.distanceKm != null) best.distanceKm = b.distanceKm;
     }
   }
   return list.filter((w) => !drop.has(w));

@@ -1,7 +1,7 @@
 import { Charts } from '../../charts/index.js';
 import { $, store } from '../util.js';
 import { HR_ZONES } from '../constants.js';
-import { state, isPending } from '../state.js';
+import { state, isPending, rangePhrase } from '../state.js';
 import { navFlag } from '../nav-state.js';
 import { cardWrap, statRow } from './cards.js';
 import { cached } from '../cache.js';
@@ -413,7 +413,7 @@ export function renderWorkouts() {
     const re = D.exercise.refreshErr;
     d.textContent = re
       ? `Couldn't refresh workouts: ${String((re && re.message) || re)}`
-      : 'No workouts recorded in the last 90 days.';
+      : `No workouts recorded ${rangePhrase()}.`;
     wrap.appendChild(d);
     return;
   }
@@ -423,8 +423,8 @@ export function renderWorkouts() {
   const shown = f.on ? all.filter((w) => !isShort(w)) : all;
   const dups = all.reduce((n, w) => n + (w.dupIds ? w.dupIds.length : 0), 0);
   $('#workouts-sub').textContent = (f.on && shown.length !== all.length
-    ? `${shown.length} of ${all.length} in the last 90 days (short ones hidden)`
-    : `${all.length} in the last 90 days`)
+    ? `${shown.length} of ${all.length} ${rangePhrase()} (short ones hidden)`
+    : `${all.length} ${rangePhrase()}`)
     + (dups ? ` · ${dups} duplicate${dups > 1 ? 's' : ''} merged` : '')
     + (all.some((w) => w.listCutoff) ? ` · list incomplete: Google had more, oldest shown is ${Charts.shortDate(all[all.length - 1].dateIso)}` : '');
   if (!shown.length) {

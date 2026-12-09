@@ -3,7 +3,7 @@ import { U, convSeries } from '../units.js';
 import { offsetMin, toWall } from '../../charts/wallclock.js';
 import { $, hm } from '../util.js';
 import { show } from '../ui.js';
-import { state, isPending } from '../state.js';
+import { state, isPending, rangeText, rangePhrase } from '../state.js';
 import { axisDates, seriesOnAxis } from '../series.js';
 import { statRow, seriesStats, appendTable, cardWrap } from './cards.js';
 import { navFlag } from '../nav-state.js';
@@ -169,7 +169,9 @@ export function buildMetricDetail(body, key) {
     // sparse scale data is usually a sync gap upstream, not a dashboard bug
     const note = document.createElement('p');
     note.className = 'fineprint';
-    note.textContent = `Only ${series.length} day${series.length === 1 ? '' : 's'} with a reading reached Google Health in the last 90 days. `
+    note.textContent = (series.length
+      ? `Only ${series.length} day${series.length === 1 ? '' : 's'} with a reading reached Google Health ${rangePhrase()}. `
+      : `No readings reached Google Health ${rangePhrase()}. `)
       + 'Smart-scale apps (e.g. Withings) send weigh-ins through Health Connect; any that never synced there can’t appear here.';
     body.appendChild(note);
   }
@@ -202,7 +204,7 @@ export function showDetailPage(key) {
   state.currentWorkout = null;
   show('view-detail');
   $('#detail-title').textContent = key === 'sleep' ? 'Sleep' : METRIC_DETAILS[key].title;
-  $('#detail-sub').textContent = 'last 90 days';
+  $('#detail-sub').textContent = rangeText();
   const body = $('#detail-body');
   body.textContent = '';
   buildMetricDetail(body, key);

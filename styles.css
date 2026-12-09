@@ -516,3 +516,17 @@ svg.viz-spark { display: block; max-width: 100%; }
 
 /* status line when some data sources failed to load */
 .status-warn { color: var(--bad); cursor: help; }
+
+/* custom date range (header) */
+.range-menu { position: relative; }
+.range-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 20;
+  display: grid; gap: 10px; min-width: 240px; padding: 14px;
+  background: var(--surface); border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .14), 0 0 0 1px var(--border, rgba(0, 0, 0, .06));
+}
+.range-pop.hidden { display: none; }
+.range-pop label { display: grid; gap: 4px; font-size: 13px; color: var(--muted, inherit); }
+.range-pop input[type="date"] { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border, #ccc); background: var(--surface); color: inherit; }
+.range-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.range-pop .fineprint:empty { display: none; }

@@ -49,5 +49,7 @@ export function show(view) {
   }
   const authed = view === 'view-dashboard' || view === 'view-detail';
   $('#btn-refresh').classList.toggle('hidden', !authed);
+  // no custom range in demo mode: demo data is generated around today
+  $('#range-menu').classList.toggle('hidden', !authed || new URLSearchParams(location.search).has('demo'));
   $('#btn-signout').classList.toggle('hidden', !authed);
 }

@@ -9,18 +9,21 @@ import { renderTiles, sparkJobs } from './tiles.js';
 import { renderWorkouts } from './workouts.js';
 import { goDetail, HRZONE_SERIES, HRZONE_CHART_SERIES } from './detail.js';
 
+const hrTitle = () => (state.data && state.data.custom
+  ? `Heart rate on ${Charts.shortDate(state.data.todayIso)}` : 'Heart rate today');
+
 export function renderTodayCharts() {
   const wrap = $('#today-charts');
   wrap.textContent = '';
   const D = state.data;
   const css = (v) => `var(${v})`;
-  if (isPending(D.hrToday)) return loadingCard(wrap, 'Heart rate today');
-  if (!D.hrToday.ok) return errCard(wrap, 'Heart rate today', D.hrToday.err);
+  if (isPending(D.hrToday)) return loadingCard(wrap, hrTitle());
+  if (!D.hrToday.ok) return errCard(wrap, hrTitle(), D.hrToday.err);
   const pts = D.hrToday.v;
   if (!pts.length) {
     return makeCard(wrap, {
-      title: 'Heart rate today',
-      render: (b) => Charts.emptyNote(b, 'No heart-rate samples yet today.'),
+      title: hrTitle(),
+      render: (b) => Charts.emptyNote(b, (state.data.custom ? 'No heart-rate samples that day.' : 'No heart-rate samples yet today.')),
       table: () => ({ head: ['Time', 'bpm'], rows: [] }),
     });
   }
@@ -32,7 +35,7 @@ export function renderTodayCharts() {
   for (let t = 0; t <= pts[pts.length - 1].slot; t += 5) grid.push(t);
   const tickIdx = grid.map((t, i) => (t % 180 === 0 ? i : -1)).filter((i) => i >= 0);
   makeCard(wrap, {
-    title: 'Heart rate today',
+    title: hrTitle(),
     sub: `5-minute averages through ${slotLabel(grid[grid.length - 1])} · colours are fixed bands at 114 / 138 / 162 bpm`,
     render: (body) => Charts.lineChart(body, {
       labels: grid.map(String),
@@ -51,7 +54,8 @@ export function renderTrends() {
   wrap.textContent = '';
   const D = state.data;
   const endIso = D.todayIso;
-  const startIso = isoDate(addDays(parseIso(endIso), -(state.range - 1)));
+  // 0 = "All": everything loaded (90 days, or the whole custom range)
+  const startIso = state.range ? isoDate(addDays(parseIso(endIso), -(state.range - 1))) : D.startIso;
   const axis = axisDates(startIso, endIso);
   const css = (v) => `var(${v})`;
   const slice = (series) => series.filter((r) => r.date >= startIso);
@@ -304,7 +308,11 @@ export function renderTrends() {
 }
 
 export function renderAll() {
-  $('#today-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const D = state.data;
+  // with a custom range, the "today" section shows the range's last day
+  $('#today-title').textContent = D && D.custom ? 'Last day of range' : 'Today';
+  $('#today-date').textContent = (D && D.custom ? new Date(D.todayIso + 'T00:00:00') : new Date())
+    .toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', ...(D && D.custom ? { year: 'numeric' } : {}) });
   renderTiles();
   for (const job of sparkJobs.splice(0)) job();
   renderTodayCharts();

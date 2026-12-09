@@ -1,5 +1,5 @@
-import { $, isoDate, addDays } from './util.js';
-import { FETCH_DAYS } from './constants.js';
+import { $, isoDate, addDays, parseIso, store } from './util.js';
+import { FETCH_DAYS, RANGE_KEY, MAX_RANGE_DAYS } from './constants.js';
 import { fetchers } from './fetchers.js';
 import { renderTiles, sparkJobs } from './render/tiles.js';
 import { renderTodayCharts, renderTrends } from './render/today-trends.js';
@@ -84,14 +84,37 @@ const CRITICAL = ['steps', 'azm', 'energy', 'rhr', 'sleep', 'weight', 'hrToday']
 // dashboard paints instantly, then always refetch from the API. A reload
 // therefore triggers all API calls yet never flashes an empty page, and a
 // failed refresh keeps the last good values on screen.
+// A saved custom range, or null for the default "last 90 days". Invalid or
+// out-of-date ranges (end in the future, too long) are ignored.
+export function customRange() {
+  const r = store.get(RANGE_KEY);
+  const ok = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!r || !ok(r.from) || !ok(r.to) || r.from > r.to || r.to > isoDate(new Date())) return null;
+  const days = Math.round((parseIso(r.to) - parseIso(r.from)) / 86400000) + 1;
+  return days <= MAX_RANGE_DAYS ? { from: r.from, to: r.to, days } : null;
+}
+
+const rangeDate = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+// page subtitle: "Feb 1, 2025 – Feb 28, 2025", or "last 90 days"
+export function rangeText(D = state.data) {
+  return D && D.custom ? `${rangeDate(D.startIso)} – ${rangeDate(D.todayIso)}` : 'last 90 days';
+}
+// for sentences: "from Feb 1, 2025 to Feb 28, 2025", or "in the last 90 days"
+export function rangePhrase(D = state.data) {
+  return D && D.custom ? `from ${rangeDate(D.startIso)} to ${rangeDate(D.todayIso)}` : 'in the last 90 days';
+}
+
 export async function loadData() {
   const now = new Date();
-  const todayIso = isoDate(now);
-  const startIso = isoDate(addDays(now, -FETCH_DAYS));
-  const endExIso = isoDate(addDays(now, 1));
-  const f = fetchers(todayIso, startIso, endExIso);
+  // With a custom range, its last day plays the part of "today" everywhere.
+  const custom = customRange();
+  const todayIso = custom ? custom.to : isoDate(now);
+  const startIso = custom ? custom.from : isoDate(addDays(now, -FETCH_DAYS));
+  const endExIso = isoDate(addDays(parseIso(todayIso), 1));
+  const days = custom ? custom.days : FETCH_DAYS + 1;
+  const f = fetchers(todayIso, startIso, endExIso, days);
   const keys = Object.keys(f);
-  const data = { todayIso, startIso };
+  const data = { todayIso, startIso, custom: !!custom };
   for (const k of keys) {
     data[k] = f[k].cached !== undefined ? { ok: true, v: f[k].cached, stale: true, savedAt: f[k].cachedAt } : { pending: true };
   }

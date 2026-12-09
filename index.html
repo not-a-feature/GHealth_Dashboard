@@ -31,6 +31,18 @@
         <span id="theme-icon" class="theme-icon" aria-hidden="true"></span>
         <span id="theme-label">Auto</span>
       </button>
+      <div id="range-menu" class="range-menu hidden">
+        <button id="btn-range" class="ghost-btn" aria-expanded="false" aria-controls="range-form">Last 90 days</button>
+        <form id="range-form" class="range-pop hidden" aria-label="Date range">
+          <label>From <input type="date" id="range-from" required></label>
+          <label>To <input type="date" id="range-to" required></label>
+          <div class="range-actions">
+            <button type="submit" class="ghost-btn">Show</button>
+            <button type="button" id="range-reset" class="link-btn">Last 90 days</button>
+          </div>
+          <p id="range-err" class="fineprint" role="alert"></p>
+        </form>
+      </div>
       <button id="btn-refresh" class="ghost-btn hidden" title="Re-fetch all data">Refresh</button>
       <button id="btn-signout" class="ghost-btn hidden">Sign out</button>
     </div>
@@ -192,7 +204,7 @@
 
     <div class="section-head trends-head">
       <div class="section-head-left">
-        <h2>Today</h2>
+        <h2 id="today-title">Today</h2>
         <span id="today-date" class="section-sub"></span>
       </div>
       <span id="data-status" class="section-sub"></span>
@@ -207,6 +219,7 @@
           <button data-days="7">7 days</button>
           <button data-days="30" class="active">30 days</button>
           <button data-days="90">90 days</button>
+          <button data-days="0">All</button>
         </div>
       </div>
     </div>

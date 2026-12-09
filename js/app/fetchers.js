@@ -14,7 +14,7 @@ import { normalizeSleep, normalizeWeight, normalizeExercise, normalizeIntradayHr
 const PAD_MS = 14 * 3600 * 1000;
 const padUtc = (iso, dir) => new Date(Date.parse(iso + 'T00:00:00Z') + dir * PAD_MS).toISOString();
 
-export function fetchers(todayIso, startIso, endExIso) {
+export function fetchers(todayIso, startIso, endExIso, days = 90) {
   const today = parseIso(todayIso);
   return {
     steps: metric(`steps:${startIso}:${todayIso}`, async () =>
@@ -79,7 +79,8 @@ export function fetchers(todayIso, startIso, endExIso) {
         ...timeFilters('sleep', 'interval.civil_end_time', startIso, endExIso),
         ...timeFilters('sleep', 'interval.end_time', startUtc, endUtc),
       ];
-      const points = await listPoints('sleep', filters, { pageSize: 25, maxPages: 8 });
+      // ~1.2 sessions a night with naps; leave headroom for long custom ranges
+      const points = await listPoints('sleep', filters, { pageSize: 25, maxPages: Math.max(8, Math.ceil(days / 12)) });
       return normalizeSleep(points, startIso, todayIso);
     }),
 
@@ -100,7 +101,7 @@ export function fetchers(todayIso, startIso, endExIso) {
       ];
       // 25 per page is the API max; 8 pages capped the list at 200 workouts
       // (~4 weeks for someone who logs walks), so allow up to 1,000
-      const points = await listPoints('exercise', filters, { pageSize: 25, maxPages: 40 });
+      const points = await listPoints('exercise', filters, { pageSize: 25, maxPages: Math.max(40, Math.ceil(days / 5)) });
       const list = normalizeExercise(points, startIso, endExIso);
       // the cache stores plain JSON, so mark the cut-off on the oldest item
       if (points.truncated && !list.length) throw new Error('Google returned more workouts than the dashboard fetches (1,000) before reaching this range');

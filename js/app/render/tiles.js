@@ -187,7 +187,7 @@ export function renderTiles() {
   const cumulativeTile = ({ label, color, series, unit, fmtVal, fmtAvg, deltaOpts, key }) => {
     const l = latest(series);
     const avg = l ? prevAvg(series, l.date) : null;
-    const today = l && l.date === D.todayIso;
+    const today = l && l.date === D.todayIso && !D.custom; // a past day isn't "so far"
     row.appendChild(tile({
       label, color, unit,
       value: fmtVal(l && l.value),

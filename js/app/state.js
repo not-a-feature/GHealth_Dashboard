@@ -19,7 +19,7 @@ export const isPending = (e) => !!(e && e.pending);
 // oldest fetch time among the saved copies still on screen
 const savedLabel = (failed) => {
   const ts = failed.map(([k]) => state.data[k] && state.data[k].savedAt).filter(Boolean);
-  if (!ts.length) return 'earlier';
+  if (!ts.length) return null;
   const d = new Date(Math.min(...ts));
   const sameDay = d.toDateString() === new Date().toDateString();
   return (sameDay ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ')
@@ -35,9 +35,11 @@ export function updateStatus() {
     ? 'loading…'
     : (state.loadedAt ? `updated ${state.loadedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : '');
   if (failed.length && state.pendingCount === 0) {
+    const n = `${failed.length} source${failed.length > 1 ? 's' : ''}`;
+    const saved = savedLabel(failed); // only failed sources still showing a saved copy
     text = text
-      ? `${text} · ${failed.length} source${failed.length > 1 ? 's' : ''} failed`
-      : `couldn't refresh ${failed.length} source${failed.length > 1 ? 's' : ''} · showing data saved ${savedLabel(failed)}`;
+      ? `${text} · ${n} failed` + (saved ? ` (showing data saved ${saved})` : '')
+      : saved ? `couldn't refresh ${n} · showing data saved ${saved}` : `couldn't load ${n}`;
     el.title = failed.map(([k, e]) => `${k}: ${String((e.err && e.err.message) || e.err)}`).join('\n');
   } else el.removeAttribute('title');
   el.textContent = text;

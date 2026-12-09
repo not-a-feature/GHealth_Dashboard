@@ -65,7 +65,7 @@ const findWorkout = (list, key) => {
 async function fetchWorkoutHr(w) {
   if (state.demo) return demoWorkoutHr(w);
   if (!w.startMs || !w.endMs) throw new Error('no time interval on this activity');
-  return cached(`wohr:${w.startMs}`, 24 * 3600 * 1000, async () => {
+  return cached(`wohr2:${w.startMs}`, 24 * 3600 * 1000, async () => {
     const startUtc = new Date(w.startMs - 60000).toISOString();
     const endUtc = new Date(w.endMs + 60000).toISOString();
     const filters = timeFilters('heart-rate', 'sample_time.physical_time', startUtc, endUtc);
@@ -75,8 +75,9 @@ async function fetchWorkoutHr(w) {
       const hrp = p.heartRate || unionOf(p);
       if (!hrp || hrp.beatsPerMinute == null || !hrp.sampleTime || !hrp.sampleTime.physicalTime) continue;
       const t = new Date(hrp.sampleTime.physicalTime).getTime();
-      if (t < w.startMs - 60000 || t > w.endMs + 60000) continue;
-      const slot = Math.max(0, Math.floor((t - w.startMs) / 60000));
+      // only samples inside the activity (the query is padded a minute each side)
+      if (t < w.startMs || t > w.endMs) continue;
+      const slot = Math.floor((t - w.startMs) / 60000);
       const b = buckets.get(slot) || { sum: 0, n: 0 };
       b.sum += Number(hrp.beatsPerMinute);
       b.n++;

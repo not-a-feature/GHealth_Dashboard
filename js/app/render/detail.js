@@ -18,6 +18,10 @@ export const HRZONE_SERIES = [
   { key: 'vigorous', name: 'Vigorous', color: 'var(--hr-z3)' },
   { key: 'peak', name: 'Peak', color: 'var(--hr-z4)' },
 ];
+// Charts leave out Light: it's essentially every non-exercise minute
+// (~1,400 min/day, sleep included) and flattens the zones that matter.
+// Tables still list it.
+export const HRZONE_CHART_SERIES = HRZONE_SERIES.filter((z) => z.key !== 'light');
 
 export const METRIC_DETAILS = {
   steps: { title: 'Steps', color: '--c-steps', kind: 'column', fmt: (v) => Charts.fmtNum(Math.round(v)) },
@@ -33,7 +37,7 @@ export const METRIC_DETAILS = {
   spo2: { title: 'Oxygen saturation (SpO₂)', color: '--c-spo2', kind: 'line', dec: 1, fmt: (v) => Charts.fmtNum(v, 1) + ' %' },
   rr: { title: 'Respiratory rate', color: '--c-rr', kind: 'line', dec: 1, fmt: (v) => Charts.fmtNum(v, 1) + ' br/min' },
   hrzones: {
-    title: 'Heart rate zones', kind: 'stacked', series: HRZONE_SERIES,
+    title: 'Heart rate zones', kind: 'stacked', series: HRZONE_SERIES, chartSeries: HRZONE_CHART_SERIES,
     fmt: (v) => Charts.fmtNum(Math.round(v)) + ' min',
     parts: (r) => ({ light: r.light, moderate: r.moderate, vigorous: r.vigorous, peak: r.peak }),
   },
@@ -137,16 +141,24 @@ export function buildMetricDetail(body, key) {
     if (!rows.length) return Charts.emptyNote(body);
     const total = (r) => cfg.series.reduce((a, s) => a + (r[s.key] || 0), 0);
     const byDate = new Map(rows.map((r) => [r.date, r]));
-    statRow(body, seriesStats(rows.map((r) => ({ date: r.date, value: total(r) })), cfg.fmt));
+    // tiles follow the chart (zones above Light for heart rate zones)
+    const charted = (r) => (cfg.chartSeries || cfg.series).reduce((a, s) => a + (r[s.key] || 0), 0);
+    statRow(body, seriesStats(rows.map((r) => ({ date: r.date, value: charted(r) })), cfg.fmt));
     const scb = cardWrap(body);
     Charts.stackedColumns(scb, {
       data: axis.map((d) => {
         const r = byDate.get(d);
         return { date: d, parts: r ? cfg.parts(r) : {} };
       }),
-      series: cfg.series, fmt: cfg.fmt, height: 300,
+      series: cfg.chartSeries || cfg.series, fmt: cfg.fmt, height: 300,
     });
-    Charts.legend(scb, cfg.series);
+    Charts.legend(scb, cfg.chartSeries || cfg.series);
+    if (cfg.chartSeries) {
+      const note = document.createElement('p');
+      note.className = 'fineprint';
+      note.textContent = 'Light-zone minutes (most of the day, sleep included) are left out of the chart; the table lists them.';
+      scb.appendChild(note);
+    }
     appendTable(body, ['Date', ...cfg.series.map((s) => s.name), 'Total'],
       [...rows].reverse().map((r) => [r.date, ...cfg.series.map((s) => cfg.fmt(r[s.key] || 0)), cfg.fmt(total(r))]),
       cfg.title);

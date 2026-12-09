@@ -7,7 +7,7 @@ import { axisDates, seriesOnAxis } from '../series.js';
 import { makeCard, errCard, loadingCard } from './cards.js';
 import { renderTiles, sparkJobs } from './tiles.js';
 import { renderWorkouts } from './workouts.js';
-import { goDetail, HRZONE_SERIES } from './detail.js';
+import { goDetail, HRZONE_SERIES, HRZONE_CHART_SERIES } from './detail.js';
 
 export function renderTodayCharts() {
   const wrap = $('#today-charts');
@@ -226,9 +226,9 @@ export function renderTrends() {
       title: 'Heart rate zones',
       detailKey: 'hrzones',
       sub: 'minutes per zone, daily',
-      legendItems: HRZONE_SERIES,
+      legendItems: HRZONE_CHART_SERIES,
       render: (b) => Charts.stackedColumns(b, {
-        data: zoneData, series: HRZONE_SERIES, fmt: minFmt,
+        data: zoneData, series: HRZONE_CHART_SERIES, fmt: minFmt,
         onBarClick: () => goDetail('hrzones'),
       }),
       table: () => ({

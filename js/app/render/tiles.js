@@ -2,7 +2,7 @@ import { Charts } from '../../charts/index.js';
 import { U, convSeries } from '../units.js';
 import { $, store, addDays, parseIso, isoDate, hm } from '../util.js';
 import { state, isPending } from '../state.js';
-import { axisDates, seriesOnAxis, latest, prevAvg } from '../series.js';
+import { axisDates, seriesOnAxis, latest, prevAvg, prevCount } from '../series.js';
 import { goDetail } from './detail.js';
 
 // sparklines are drawn after the whole KPI row is in the DOM (real widths)
@@ -193,7 +193,7 @@ export function renderTiles() {
       value: fmtVal(l && l.value),
       delta: l && !today ? deltaFor(l.value, avg, deltaOpts) : null,
       trend: trendOf(series),
-      note: today ? `so far today${avg != null ? ` · prev 7 days avg ${fmtAvg(avg)}` : ''}` : asOf(l && l.date),
+      note: today ? `so far today${avg != null ? ` · prev 7 days avg ${fmtAvg(avg)}${(() => { const c = prevCount(series, l.date); return c < 7 ? ` (${c} day${c === 1 ? '' : 's'})` : ''; })()}` : ''}` : asOf(l && l.date),
       onClick: () => goDetail(key),
     }));
   };

@@ -43,7 +43,12 @@ export function tileTrend(container, values, dayLabels, color) {
     } else solid += (k ? 'L' : 'M') + xy;
   });
   const first = idx[0], last = idx[idx.length - 1];
-  E('path', { d: `${d}L${X(last).toFixed(1)},${baseY}L${X(first).toFixed(1)},${baseY}Z`, style: `fill:url(#${uid})` }, plot);
+  // one fill per run of consecutive days, so missing days stay unfilled
+  for (const run of solid.split('M').filter(Boolean)) {
+    const xs = run.split('L').map((p) => p.split(',')[0]);
+    if (xs.length < 2) continue;
+    E('path', { d: `M${run}L${xs[xs.length - 1]},${baseY}L${xs[0]},${baseY}Z`, style: `fill:url(#${uid})` }, plot);
+  }
   E('path', { d: solid, fill: 'none', style: `stroke:${color};stroke-width:2;stroke-linecap:round;stroke-linejoin:round` }, plot);
   if (gap) E('path', { d: gap, fill: 'none', class: 'gap-bridge', style: `stroke:${color};stroke-width:1.5;stroke-dasharray:2 3;opacity:0.6` }, plot);
   // dots ride on top of the clip so their surface ring is never cut off

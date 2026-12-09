@@ -70,9 +70,14 @@ export function lineChart(container, {
       const grad = E('linearGradient', { id: gid, x1: '0', y1: '0', x2: '0', y2: '1' }, E('defs', {}, svg));
       E('stop', { offset: '0%', 'stop-color': areaColor, 'stop-opacity': '0.22' }, grad);
       E('stop', { offset: '100%', 'stop-color': areaColor, 'stop-opacity': '0.02' }, grad);
-      const fullD = pts.map((i, k) => (k ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(s.values[i]).toFixed(1)).join('');
-      const areaD = fullD + `L${X(pts[pts.length - 1]).toFixed(1)},${M.t + ph}L${X(pts[0]).toFixed(1)},${M.t + ph}Z`;
-      E('path', { d: areaD, style: `fill:url(#${gid})` }, svg);
+      // one fill per run of consecutive samples: gaps stay unfilled
+      const runs = [];
+      pts.forEach((i, k) => { if (!k || i - pts[k - 1] > 1) runs.push([]); runs[runs.length - 1].push(i); });
+      for (const r of runs) {
+        if (r.length < 2) continue;
+        const d = r.map((i, k) => (k ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(s.values[i]).toFixed(1)).join('');
+        E('path', { d: d + `L${X(r[r.length - 1]).toFixed(1)},${M.t + ph}L${X(r[0]).toFixed(1)},${M.t + ph}Z`, style: `fill:url(#${gid})` }, svg);
+      }
     }
     if (zones) {
       // split each segment at the zone boundaries it crosses, coloring every

@@ -17,6 +17,10 @@ export function latest(series) {
 // Average over the `days` CALENDAR days before `beforeDate` (not the last
 // `days` readings — sparse data would otherwise stretch a "7-day avg" back
 // weeks). Days without a reading are skipped, not counted as zero.
+export function prevCount(series, beforeDate, days = 7) {
+  const from = isoDate(addDays(parseIso(beforeDate), -days));
+  return series.filter((r) => r.value != null && r.date < beforeDate && r.date >= from).length;
+}
 export function prevAvg(series, beforeDate, days = 7) {
   const from = isoDate(addDays(parseIso(beforeDate), -days));
   const vals = series.filter((r) => r.value != null && r.date < beforeDate && r.date >= from).map((r) => r.value);

@@ -135,10 +135,12 @@ export function drawYAxis(svg, scale, ph, pw, fmt) {
   // if the caller's format rounds a tick (47.5 → "48"), print the step's own decimals
   const step = scale.ticks.length > 1 ? scale.ticks[1] - scale.ticks[0] : 1;
   const dec = Math.min(3, Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (step / 10 ** Math.floor(Math.log10(step)) % 1 ? 1 : 0)));
-  const num = (str) => Number(String(str).replace(/[^\d.\-−]/g, '').replace('−', '-'));
-  // (rounding moves a tick by at most half a step; bigger ones are unit changes like 360 → "6h" or 1200 → "1.2k")
-  const lossy = scale.ticks.some((t) => { const d = Math.abs(num(fmt(t)) - t); return d > step / 100 && d <= step / 2; });
-  if (lossy) fmt = (t) => fmtNum(t, dec);
+  // Only plain-number labels are touched: "6h", "1.2k" or a pace "1:40" are
+  // custom formats and stay as the caller wrote them.
+  const plain = (str) => /^[−-]?[\d,]*\.?\d+$/.test(String(str));
+  const labels = scale.ticks.map((t) => String(fmt(t)));
+  const shown = Math.max(0, ...labels.map((l) => (l.split('.')[1] || '').length));
+  if (labels.every(plain) && shown < dec) fmt = (t) => fmtNum(t, dec);
   for (const t of scale.ticks) {
     const y = M.t + ph - ((t - scale.lo) / (scale.hi - scale.lo)) * ph;
     if (t !== scale.lo) E('line', { x1: M.l, x2: M.l + pw, y1: y, y2: y, class: 'gridline' }, svg);

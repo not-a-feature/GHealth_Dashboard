@@ -136,8 +136,8 @@ export function drawYAxis(svg, scale, ph, pw, fmt) {
   const step = scale.ticks.length > 1 ? scale.ticks[1] - scale.ticks[0] : 1;
   const dec = Math.min(3, Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (step / 10 ** Math.floor(Math.log10(step)) % 1 ? 1 : 0)));
   const num = (str) => Number(String(str).replace(/[^\d.\-−]/g, '').replace('−', '-'));
-  // (a difference under one step is rounding; bigger ones are unit changes like 360 → "6h" or 1200 → "1.2k")
-  const lossy = scale.ticks.some((t) => { const d = Math.abs(num(fmt(t)) - t); return d > step / 100 && d < step; });
+  // (rounding moves a tick by at most half a step; bigger ones are unit changes like 360 → "6h" or 1200 → "1.2k")
+  const lossy = scale.ticks.some((t) => { const d = Math.abs(num(fmt(t)) - t); return d > step / 100 && d <= step / 2; });
   if (lossy) fmt = (t) => fmtNum(t, dec);
   for (const t of scale.ticks) {
     const y = M.t + ph - ((t - scale.lo) / (scale.hi - scale.lo)) * ph;

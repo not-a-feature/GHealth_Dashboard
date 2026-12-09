@@ -103,7 +103,8 @@ export function fetchers(todayIso, startIso, endExIso) {
       const points = await listPoints('exercise', filters, { pageSize: 25, maxPages: 40 });
       const list = normalizeExercise(points, startIso, endExIso);
       // the cache stores plain JSON, so mark the cut-off on the oldest item
-      if (points.truncated && list.length) list[list.length - 1].listCutoff = true;
+      if (points.truncated && !list.length) throw new Error('Google returned more workouts than the dashboard fetches (1,000) before reaching this range');
+      if (points.truncated) list[list.length - 1].listCutoff = true;
       return list;
     }),
 

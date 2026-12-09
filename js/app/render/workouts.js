@@ -218,8 +218,9 @@ export function showWorkoutPage(key) {
     // the copies merged into this one, so nothing they recorded is hidden
     const note = document.createElement('p');
     note.className = 'fineprint';
-    note.textContent = 'Also recorded by another source (merged here): ' + w.dups.map((d) => [
+    note.textContent = `Merged duplicate record${w.dups.length > 1 ? 's' : ''}: ` + w.dups.map((d) => [
       `${d.name} ${d.timeStr || ''}`.trim(), durFmt(d.durSec), distFmt(d.distanceKm),
+      d.paceSecPerKm != null ? paceFmt(d.paceSecPerKm) : null,
       d.steps != null ? Charts.fmtNum(d.steps) + ' steps' : null,
     ].filter(Boolean).join(' · ')).join('; ') + '.';
     body.appendChild(note);
@@ -337,7 +338,8 @@ export function showWorkoutPage(key) {
       elev.remove();
       // 403 = the token predates the location scope — data may well exist,
       // so ask for a re-consent instead of silently hiding the card.
-      if (e.status !== 403 && w.hasGps !== true) { map.remove(); return; }
+      const noTrack = e.status === 404 || e.status === 400;
+      if (noTrack && w.hasGps !== true) { map.remove(); return; }
       map.setHidden(false);
       if (e.status === 403) {
         paint(map, (b) => Charts.emptyNote(b, 'GPS routes need the location permission — please sign out and sign in again to grant it.'));

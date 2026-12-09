@@ -332,7 +332,7 @@ export function dedupeWorkouts(list) {
       best.dupIds = [...(best.dupIds || []), b.id].filter((x) => x != null);
       // what the dropped copy recorded, shown on the kept workout's page
       best.dups = [...(best.dups || []), {
-        name: b.name, timeStr: b.timeStr, durSec: b.durSec, distanceKm: b.distanceKm, steps: b.steps,
+        name: b.name, timeStr: b.timeStr, durSec: b.durSec, distanceKm: b.distanceKm, steps: b.steps, paceSecPerKm: b.paceSecPerKm,
       }];
       if (best.hasGps == null && b.hasGps != null) best.hasGps = b.hasGps;
       if (best.steps == null && b.steps != null) best.steps = b.steps;

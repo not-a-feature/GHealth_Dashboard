@@ -6,8 +6,9 @@ export function lineChart(container, {
   area = false, zeroBase = false, dots = false, endLabel = true,
   tickLabels = null, titleForIndex = null, zones = null, onBarClick = null,
   tickIdx = null, // explicit x-tick indexes (e.g. clock-aligned), else ~evenly spaced
+  peak = null, // {index, value, label}: a true peak the plotted values may average away
 }) {
-  const all = series.flatMap((s) => s.values);
+  const all = series.flatMap((s) => s.values).concat(peak ? [peak.value] : []);
   if (!all.some((v) => v != null)) return emptyNote(container);
   const { svg, pw, ph } = frame(container, height);
   const tip = makeTip(container);
@@ -139,6 +140,15 @@ export function lineChart(container, {
         }, svg).textContent = fmt(s.values[last]);
       }
     }
+  }
+
+  if (peak && peak.index >= 0 && peak.index < n) {
+    const px = X(peak.index), py = Y(peak.value);
+    const col = zones ? zoneAt(peak.value).color : (series[0] && series[0].color);
+    E('circle', { cx: px, cy: py, r: 4, class: 'peak-dot', style: `fill:var(--surface);stroke:${col};stroke-width:2` }, svg);
+    const anchor = px > M.l + pw - 60 ? 'end' : px < M.l + 60 ? 'start' : 'middle';
+    E('text', { x: px, y: Math.max(M.t + 10, py - 9), 'text-anchor': anchor, class: 'end-label' }, svg)
+      .textContent = peak.label || `peak ${fmt(peak.value)}`;
   }
 
   // crosshair + tooltip; snaps to nearest index that has any value

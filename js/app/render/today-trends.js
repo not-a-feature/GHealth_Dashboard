@@ -34,18 +34,23 @@ export function renderTodayCharts() {
   const grid = [];
   for (let t = 0; t <= pts[pts.length - 1].slot; t += 5) grid.push(t);
   const tickIdx = grid.map((t, i) => (t % 180 === 0 ? i : -1)).filter((i) => i >= 0);
+  // the day's highest single reading, marked on the chart at its 5-minute slot
+  const top = pts.reduce((a, p) => (p.max != null && (!a || p.max > a.max) ? p : a), null);
+  const peak = top ? { index: grid.indexOf(top.slot), value: top.max, label: `peak ${top.max}` } : null;
   makeCard(wrap, {
     title: hrTitle(),
-    sub: `5-minute averages through ${slotLabel(grid[grid.length - 1])} · colours are fixed bands at 114 / 138 / 162 bpm`,
+    sub: `5-minute averages through ${slotLabel(grid[grid.length - 1])}`
+      + (top ? ` · peak ${top.max} bpm at ${slotLabel(top.maxMin)}` : '')
+      + ' · colours are fixed bands at 114 / 138 / 162 bpm',
     render: (body) => Charts.lineChart(body, {
       labels: grid.map(String),
       tickLabels: grid.map(slotLabel),
       tickIdx,
       titleForIndex: (i) => slotLabel(grid[i]),
       series: [{ name: 'Heart rate', color: css('--c-hr'), values: grid.map((t) => (bySlot.has(t) ? bySlot.get(t) : null)) }],
-      unit: 'bpm', area: true, height: 200, endLabel: true, zones: HR_ZONES,
+      unit: 'bpm', area: true, height: 200, endLabel: true, zones: HR_ZONES, peak,
     }),
-    table: () => ({ head: ['Time', 'bpm'], rows: pts.map((p) => [slotLabel(p.slot), String(p.value)]) }),
+    table: () => ({ head: ['Time', 'avg bpm', 'max bpm'], rows: pts.map((p) => [slotLabel(p.slot), String(p.value), p.max != null ? String(p.max) : '']) }),
   });
 }
 

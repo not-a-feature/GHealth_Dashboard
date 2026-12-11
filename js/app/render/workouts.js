@@ -61,31 +61,43 @@ const findWorkout = (list, key) => {
   return m ? list[Number(m[1])] : null;
 };
 
-// Heart rate during one activity, bucketed per minute of the workout.
+// Heart rate during one activity, averaged into short steps (10 s for a
+// short workout, longer for long ones: at most ~300 points), plus the highest
+// single sample, which per-minute averages hid (a 170 bpm peak drew as 158).
+const hrStepSec = (w) => Math.max(10, Math.ceil(((w.endMs - w.startMs) / 1000) / 300 / 10) * 10);
 async function fetchWorkoutHr(w) {
-  if (state.demo) return demoWorkoutHr(w);
+  if (state.demo) {
+    const pts = await demoWorkoutHr(w);
+    const top = pts.reduce((a, p) => (!a || p.value > a.value ? p : a), null);
+    return { stepSec: 60, pts, max: top ? { bpm: top.value, sec: top.slot * 60 } : null };
+  }
   if (!w.startMs || !w.endMs) throw new Error('no time interval on this activity');
-  return cached(`wohr2:${w.startMs}`, 24 * 3600 * 1000, async () => {
+  const stepSec = hrStepSec(w);
+  return cached(`wohr3:${w.startMs}:${stepSec}`, 24 * 3600 * 1000, async () => {
     const startUtc = new Date(w.startMs - 60000).toISOString();
     const endUtc = new Date(w.endMs + 60000).toISOString();
     const filters = timeFilters('heart-rate', 'sample_time.physical_time', startUtc, endUtc);
     const points = await listPoints('heart-rate', filters, { pageSize: 10000, maxPages: 3 });
     const buckets = new Map();
+    let max = null;
     for (const p of points) {
       const hrp = p.heartRate || unionOf(p);
       if (!hrp || hrp.beatsPerMinute == null || !hrp.sampleTime || !hrp.sampleTime.physicalTime) continue;
       const t = new Date(hrp.sampleTime.physicalTime).getTime();
       // only samples inside the activity (the query is padded a minute each side)
       if (t < w.startMs || t > w.endMs) continue;
-      const slot = Math.floor((t - w.startMs) / 60000);
+      const bpm = Number(hrp.beatsPerMinute);
+      const slot = Math.floor((t - w.startMs) / (stepSec * 1000));
       const b = buckets.get(slot) || { sum: 0, n: 0 };
-      b.sum += Number(hrp.beatsPerMinute);
+      b.sum += bpm;
       b.n++;
       buckets.set(slot, b);
+      if (!max || bpm > max.bpm) max = { bpm: Math.round(bpm), sec: Math.round((t - w.startMs) / 1000) };
     }
-    return [...buckets.entries()]
+    const pts = [...buckets.entries()]
       .map(([slot, b]) => ({ slot, value: Math.round(b.sum / b.n) }))
       .sort((a, b) => a.slot - b.slot);
+    return { stepSec, pts, max };
   });
 }
 
@@ -251,18 +263,43 @@ export function showWorkoutPage(key) {
   const hr = section('Heart rate during activity');
   Charts.emptyNote(hr.box, 'Loading heart rate…');
   const durLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}h` : `${m}m`);
-  fetchWorkoutHr(w).then((pts) => {
+  const clockIn = (sec) => {
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+  };
+  fetchWorkoutHr(w).then(({ stepSec, pts, max }) => {
     if (!hr.box.isConnected) return;
     if (!pts.length) return hr.remove();
-    // one slot per minute of the activity; minutes without samples stay empty
+    // the exact top reading joins the stat row (Google reports it as "max")
+    if (max) {
+      const row = body.querySelector('.stat-row');
+      if (row && !row.querySelector('[data-stat="maxhr"]')) {
+        const cell = document.createElement('div');
+        cell.className = 'stat-mini'; cell.dataset.stat = 'maxhr';
+        const v = document.createElement('div'); v.className = 'stat-mini-value'; v.textContent = `${max.bpm} bpm`;
+        const l = document.createElement('div'); l.className = 'stat-mini-label'; l.textContent = 'max heart rate';
+        cell.append(v, l);
+        const avg = [...row.children].find((c) => /avg heart rate/.test(c.textContent));
+        if (avg) avg.after(cell); else row.appendChild(cell);
+      }
+    }
+    // one slot per step of the activity; steps without samples stay empty
     const bySlot = new Map(pts.map((p) => [p.slot, p.value]));
     const grid = [...Array(pts[pts.length - 1].slot + 1).keys()];
+    const secOf = (slot) => slot * stepSec;
+    // x ticks on whole minutes, about 6 of them
+    const totalMin = secOf(grid.length - 1) / 60;
+    const every = [1, 2, 5, 10, 15, 30, 60].find((m) => totalMin / m <= 7) || 120;
+    const tickIdx = grid.filter((g) => secOf(g) % (every * 60) === 0);
+    const peakIdx = max ? Math.min(grid.length - 1, Math.floor(max.sec / stepSec)) : -1;
     paint(hr, (b) => Charts.lineChart(b, {
       labels: grid.map(String),
-      tickLabels: grid.map(durLabel),
-      titleForIndex: (ix) => `${durLabel(grid[ix])} in`,
+      tickLabels: grid.map((g) => durLabel(Math.round(secOf(g) / 60))),
+      tickIdx,
+      titleForIndex: (ix) => `${clockIn(secOf(grid[ix]))} in`,
       series: [{ name: 'Heart rate', color: 'var(--c-hr)', values: grid.map((m) => (bySlot.has(m) ? bySlot.get(m) : null)) }],
       unit: 'bpm', area: true, height: 240, zones: HR_ZONES,
+      peak: max ? { index: peakIdx, value: max.bpm, label: `max ${max.bpm}` } : null,
     }));
   }).catch((e) => {
     // say it failed rather than silently dropping the section

@@ -109,7 +109,7 @@ export function fetchers(todayIso, startIso, endExIso, days = 90) {
       return list;
     }),
 
-    hrToday: metric(`hr2:${todayIso}`, async () => {
+    hrToday: metric(`hr3:${todayIso}`, async () => {
       const startUtc = padUtc(todayIso, -1);
       const endUtc = padUtc(isoDate(addDays(today, 1)), 1);
       const filters = timeFilters('heart-rate', 'sample_time.physical_time', startUtc, endUtc);

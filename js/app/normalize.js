@@ -226,7 +226,7 @@ export function normalizeHrZones(points, startIso, endIso) {
 }
 
 export function normalizeIntradayHr(points, todayIso) {
-  const buckets = new Map(); // minutes-of-day slot (5 min) -> {sum, n}
+  const buckets = new Map(); // minutes-of-day slot (5 min) -> {sum, n, max}
   for (const p of points) {
     const hrp = p.heartRate || unionOf(p);
     if (!hrp || hrp.beatsPerMinute == null) continue;
@@ -242,13 +242,17 @@ export function normalizeIntradayHr(points, todayIso) {
     }
     if (mins == null) continue;
     const slot = Math.floor(mins / 5) * 5;
-    const b = buckets.get(slot) || { sum: 0, n: 0 };
-    b.sum += Number(hrp.beatsPerMinute);
+    const bpm = Number(hrp.beatsPerMinute);
+    const b = buckets.get(slot) || { sum: 0, n: 0, max: -Infinity, maxMin: mins };
+    b.sum += bpm;
     b.n++;
+    if (bpm > b.max) { b.max = bpm; b.maxMin = mins; }
     buckets.set(slot, b);
   }
+  // value: the 5-minute average (plotted); max/maxMin: the highest single
+  // sample in the slot and its minute, so a short peak isn't averaged away
   return [...buckets.entries()]
-    .map(([slot, b]) => ({ slot, value: Math.round(b.sum / b.n) }))
+    .map(([slot, b]) => ({ slot, value: Math.round(b.sum / b.n), max: Math.round(b.max), maxMin: b.maxMin }))
     .sort((a, b) => a.slot - b.slot);
 }
 

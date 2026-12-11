@@ -1,7 +1,8 @@
 import { Charts } from '../../charts/index.js';
+import { U, convSeries } from '../units.js';
 import { $, store, addDays, parseIso, isoDate, hm } from '../util.js';
 import { state, isPending } from '../state.js';
-import { axisDates, seriesOnAxis, latest, prevAvg } from '../series.js';
+import { axisDates, seriesOnAxis, latest, prevAvg, prevCount } from '../series.js';
 import { goDetail } from './detail.js';
 
 // sparklines are drawn after the whole KPI row is in the DOM (real widths)
@@ -14,7 +15,8 @@ export function tile({ label, color, value, unit, delta, trend, note, onClick })
     t.classList.add('clickable');
     t.tabIndex = 0;
     t.setAttribute('role', 'button');
-    t.setAttribute('aria-label', `${label} — show details`);
+    const spoken = [label, value !== '—' ? `${value}${unit ? ' ' + unit : ''}` : 'no data', note].filter(Boolean).join(', ');
+    t.setAttribute('aria-label', `${spoken} — show details`);
     t.addEventListener('click', onClick);
     t.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onClick(); }
@@ -46,10 +48,13 @@ export function tile({ label, color, value, unit, delta, trend, note, onClick })
     pill.textContent = `${delta.dirUp ? '▲' : '▼'} ${delta.text}`;
     const rest = document.createElement('span');
     rest.className = 'delta-rest';
-    rest.textContent = 'vs 7-day avg';
+    rest.textContent = delta.vs || 'vs previous 7 days';
     d.append(pill, rest);
     t.appendChild(d);
-  } else if (note) {
+  }
+  // the note (e.g. "as of Dec 3", "so far today") is shown even alongside a
+  // delta, so an older reading is never presented as today's
+  if (note) {
     const d = document.createElement('div');
     d.className = 'tile-note';
     d.textContent = note;
@@ -174,36 +179,45 @@ export function renderTiles() {
     row.appendChild(t);
   }
 
-  if (D.steps.ok && D.steps.v.length) {
-    const l = latest(D.steps.v);
+  const asOf = (date) => (date && date !== D.todayIso ? `as of ${Charts.shortDate(date)}` : null);
+  // Steps, zone minutes and energy accumulate through the day, so today's
+  // value is judged against nothing: a 9 am "▼ 88%" vs full days would be
+  // false alarm. Today shows the 7-day average as plain context; a finished
+  // earlier day (shown when today has no data yet) gets the usual delta.
+  const cumulativeTile = ({ label, color, series, unit, fmtVal, fmtAvg, deltaOpts, key }) => {
+    const l = latest(series);
+    const avg = l ? prevAvg(series, l.date) : null;
+    const today = l && l.date === D.todayIso && !D.custom; // a past day isn't "so far"
     row.appendChild(tile({
-      label: 'Steps', color: css('--c-steps'),
-      value: val(l && l.value), unit: '',
-      delta: l && deltaFor(l.value, prevAvg(D.steps.v, l.date), { pct: true, goodWhenUp: true, fmt: val }),
-      trend: trendOf(D.steps.v),
-      note: l && l.date !== D.todayIso ? `as of ${Charts.shortDate(l.date)}` : null,
-      onClick: () => goDetail('steps'),
+      label, color, unit,
+      value: fmtVal(l && l.value),
+      delta: l && !today ? deltaFor(l.value, avg, deltaOpts) : null,
+      trend: trendOf(series),
+      note: today ? `so far today${avg != null ? ` · prev 7 days avg ${fmtAvg(avg)}${(() => { const c = prevCount(series, l.date); return c < 7 ? ` (${c} day${c === 1 ? '' : 's'})` : ''; })()}` : ''}` : asOf(l && l.date),
+      onClick: () => goDetail(key),
     }));
+  };
+
+  if (D.steps.ok && D.steps.v.length) {
+    cumulativeTile({
+      label: 'Steps', color: css('--c-steps'), series: D.steps.v, unit: '', key: 'steps',
+      fmtVal: (v) => val(v), fmtAvg: (v) => val(Math.round(v)),
+      deltaOpts: { pct: true, goodWhenUp: true, fmt: val },
+    });
   }
   if (D.azm.ok && D.azm.v.length) {
-    const l = latest(D.azm.v);
-    row.appendChild(tile({
-      label: 'Active zone minutes', color: css('--c-azm'),
-      value: val(l && l.value), unit: 'min',
-      delta: l && deltaFor(l.value, prevAvg(D.azm.v, l.date), { goodWhenUp: true, fmt: (n) => val(Math.round(n)) + ' min' }),
-      trend: trendOf(D.azm.v),
-      onClick: () => goDetail('azm'),
-    }));
+    cumulativeTile({
+      label: 'Active zone minutes', color: css('--c-azm'), series: D.azm.v, unit: 'min', key: 'azm',
+      fmtVal: (v) => val(v), fmtAvg: (v) => `${val(Math.round(v))} min`,
+      deltaOpts: { goodWhenUp: true, fmt: (n) => val(Math.round(n)) + ' min' },
+    });
   }
   if (D.energy.ok && D.energy.v.length) {
-    const l = latest(D.energy.v);
-    row.appendChild(tile({
-      label: 'Active energy', color: css('--c-cal'),
-      value: val(l && Math.round(l.value)), unit: 'kcal',
-      delta: l && deltaFor(l.value, prevAvg(D.energy.v, l.date), { pct: true, goodWhenUp: true, fmt: val }),
-      trend: trendOf(D.energy.v),
-      onClick: () => goDetail('energy'),
-    }));
+    cumulativeTile({
+      label: 'Active energy', color: css('--c-cal'), series: D.energy.v, unit: 'kcal', key: 'energy',
+      fmtVal: (v) => val(v == null ? v : Math.round(v)), fmtAvg: (v) => `${val(Math.round(v))} kcal`,
+      deltaOpts: { pct: true, goodWhenUp: true, fmt: val },
+    });
   }
   if (D.rhr.ok && D.rhr.v.length) {
     const l = latest(D.rhr.v);
@@ -212,6 +226,7 @@ export function renderTiles() {
       value: val(l && l.value), unit: 'bpm',
       delta: l && deltaFor(l.value, prevAvg(D.rhr.v, l.date), { goodWhenUp: false, fmt: (n) => n.toFixed(1) + ' bpm' }),
       trend: trendOf(D.rhr.v),
+      note: asOf(l && l.date),
       onClick: () => goDetail('rhr'),
     }));
   }
@@ -224,21 +239,26 @@ export function renderTiles() {
       value: hm(l.asleep), unit: '',
       delta: deltaFor(l.asleep, prevAvg(asleepSeries, l.date), { goodWhenUp: true, fmt: (n) => hm(Math.round(n)) }),
       trend: trendOf(asleepSeries),
-      note: eff != null ? `efficiency ${eff}%` : null,
+      note: [eff != null ? `efficiency ${eff}%` : null, asOf(l.date)].filter(Boolean).join(' · ') || null,
       onClick: () => goDetail('sleep'),
     }));
   }
   if (D.weight.ok && D.weight.v.length) {
-    const l = latest(D.weight.v);
-    const prev = D.weight.v.length > 1 ? D.weight.v[D.weight.v.length - 2].value : null;
-    const d = (l && prev != null) ? deltaFor(l.value, prev, { fmt: (n) => n.toFixed(1) + ' kg' }) : null;
-    if (d) d.cls = 'neutral'; // weight direction isn't inherently good or bad
+    const wSeries = convSeries(D.weight.v, U.weight);
+    const l = latest(wSeries);
+    const prevRow = wSeries.length > 1 ? wSeries[wSeries.length - 2] : null;
+    const prev = prevRow ? prevRow.value : null;
+    const d = (l && prev != null) ? deltaFor(l.value, prev, { fmt: (n) => n.toFixed(1) + ' ' + U.weightUnit() }) : null;
+    if (d) {
+      d.cls = 'neutral'; // weight direction isn't inherently good or bad
+      d.vs = `vs ${Charts.shortDate(prevRow.date)}`; // the previous day with a weigh-in
+    }
     row.appendChild(tile({
       label: 'Weight', color: css('--c-weight'),
-      value: l ? l.value.toFixed(1) : '—', unit: 'kg',
+      value: l ? l.value.toFixed(1) : '—', unit: U.weightUnit(),
       delta: d,
-      trend: weightTrend(D.weight.v),
-      note: l && l.date !== D.todayIso ? `as of ${Charts.shortDate(l.date)}` : null,
+      trend: weightTrend(wSeries),
+      note: asOf(l && l.date),
       onClick: () => goDetail('weight'),
     }));
   }

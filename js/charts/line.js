@@ -5,8 +5,10 @@ export function lineChart(container, {
   labels, series, height = 210, fmt = (v) => fmtNum(v, 0), unit = '',
   area = false, zeroBase = false, dots = false, endLabel = true,
   tickLabels = null, titleForIndex = null, zones = null, onBarClick = null,
+  tickIdx = null, // explicit x-tick indexes (e.g. clock-aligned), else ~evenly spaced
+  peak = null, // {index, value, label}: a true peak the plotted values may average away
 }) {
-  const all = series.flatMap((s) => s.values);
+  const all = series.flatMap((s) => s.values).concat(peak ? [peak.value] : []);
   if (!all.some((v) => v != null)) return emptyNote(container);
   const { svg, pw, ph } = frame(container, height);
   const tip = makeTip(container);
@@ -35,23 +37,32 @@ export function lineChart(container, {
   }
 
   const ticks = tickLabels || labels.map(shortDate);
-  for (const i of xTickIndexes(n)) {
+  for (const i of tickIdx || xTickIndexes(n)) {
     const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
     E('text', { x: X(i), y: M.t + ph + 16, 'text-anchor': anchor, class: 'axis-text' }, svg)
       .textContent = ticks[i];
   }
 
   for (const s of series) {
-    // build path, skipping nulls (gaps are honest; sparse series just connect points)
+    // build path, skipping nulls. Consecutive readings join with a solid
+    // line; a jump over missing days is drawn dashed so it doesn't read as
+    // measured (sparse series like weight still connect their points).
     let d = '';
+    let gapD = '';
     let started = false;
+    let prev = -1;
     const pts = [];
     for (let i = 0; i < n; i++) {
       const v = s.values[i];
       if (v == null) continue;
       pts.push(i);
-      d += (started ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1);
+      const xy = X(i).toFixed(1) + ',' + Y(v).toFixed(1);
+      if (started && i - prev > 1) {
+        gapD += 'M' + X(prev).toFixed(1) + ',' + Y(s.values[prev]).toFixed(1) + 'L' + xy;
+        d += 'M' + xy;
+      } else d += (started ? 'L' : 'M') + xy;
       started = true;
+      prev = i;
     }
     if (area && pts.length > 1) {
       // soft vertical gradient under the line — warmer, app-style fill
@@ -60,13 +71,20 @@ export function lineChart(container, {
       const grad = E('linearGradient', { id: gid, x1: '0', y1: '0', x2: '0', y2: '1' }, E('defs', {}, svg));
       E('stop', { offset: '0%', 'stop-color': areaColor, 'stop-opacity': '0.22' }, grad);
       E('stop', { offset: '100%', 'stop-color': areaColor, 'stop-opacity': '0.02' }, grad);
-      const areaD = d + `L${X(pts[pts.length - 1]).toFixed(1)},${M.t + ph}L${X(pts[0]).toFixed(1)},${M.t + ph}Z`;
-      E('path', { d: areaD, style: `fill:url(#${gid})` }, svg);
+      // one fill per run of consecutive samples: gaps stay unfilled
+      const runs = [];
+      pts.forEach((i, k) => { if (!k || i - pts[k - 1] > 1) runs.push([]); runs[runs.length - 1].push(i); });
+      for (const r of runs) {
+        if (r.length < 2) continue;
+        const d = r.map((i, k) => (k ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(s.values[i]).toFixed(1)).join('');
+        E('path', { d: d + `L${X(r[r.length - 1]).toFixed(1)},${M.t + ph}L${X(r[0]).toFixed(1)},${M.t + ph}Z`, style: `fill:url(#${gid})` }, svg);
+      }
     }
     if (zones) {
       // split each segment at the zone boundaries it crosses, coloring every
       // piece by the band its midpoint lands in
       for (let a = 0; a < pts.length - 1; a++) {
+        if (pts[a + 1] - pts[a] > 1) continue; // missing samples: leave a gap
         const v0 = s.values[pts[a]], v1 = s.values[pts[a + 1]];
         const x0 = X(pts[a]), y0 = Y(v0), x1 = X(pts[a + 1]), y1 = Y(v1);
         const lo = Math.min(v0, v1), hi = Math.max(v0, v1);
@@ -91,6 +109,12 @@ export function lineChart(container, {
         d, fill: 'none',
         style: `stroke:${s.color};stroke-width:2;stroke-linejoin:round;stroke-linecap:round`,
       }, svg);
+      if (gapD) {
+        E('path', {
+          d: gapD, fill: 'none', class: 'gap-bridge',
+          style: `stroke:${s.color};stroke-width:1.5;stroke-dasharray:3 4;opacity:0.6`,
+        }, svg);
+      }
     }
     // dots at every point when the range is short enough to read (app-style),
     // or whenever the caller asks for them
@@ -116,6 +140,15 @@ export function lineChart(container, {
         }, svg).textContent = fmt(s.values[last]);
       }
     }
+  }
+
+  if (peak && peak.index >= 0 && peak.index < n) {
+    const px = X(peak.index), py = Y(peak.value);
+    const col = zones ? zoneAt(peak.value).color : (series[0] && series[0].color);
+    E('circle', { cx: px, cy: py, r: 4, class: 'peak-dot', style: `fill:var(--surface);stroke:${col};stroke-width:2` }, svg);
+    const anchor = px > M.l + pw - 60 ? 'end' : px < M.l + 60 ? 'start' : 'middle';
+    E('text', { x: px, y: Math.max(M.t + 10, py - 9), 'text-anchor': anchor, class: 'end-label' }, svg)
+      .textContent = peak.label || `peak ${fmt(peak.value)}`;
   }
 
   // crosshair + tooltip; snaps to nearest index that has any value

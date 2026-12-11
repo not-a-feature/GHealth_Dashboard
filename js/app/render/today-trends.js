@@ -1,4 +1,5 @@
 import { Charts } from '../../charts/index.js';
+import { U, convSeries } from '../units.js';
 import { $, hm, addDays, parseIso, isoDate } from '../util.js';
 import { HR_ZONES } from '../constants.js';
 import { state, isPending, updateStatus } from '../state.js';
@@ -6,35 +7,50 @@ import { axisDates, seriesOnAxis } from '../series.js';
 import { makeCard, errCard, loadingCard } from './cards.js';
 import { renderTiles, sparkJobs } from './tiles.js';
 import { renderWorkouts } from './workouts.js';
-import { goDetail, HRZONE_SERIES } from './detail.js';
+import { goDetail, HRZONE_SERIES, HRZONE_CHART_SERIES } from './detail.js';
+
+const hrTitle = () => (state.data && state.data.custom
+  ? `Heart rate on ${Charts.shortDate(state.data.todayIso)}` : 'Heart rate today');
 
 export function renderTodayCharts() {
   const wrap = $('#today-charts');
   wrap.textContent = '';
   const D = state.data;
   const css = (v) => `var(${v})`;
-  if (isPending(D.hrToday)) return loadingCard(wrap, 'Heart rate today');
-  if (!D.hrToday.ok) return errCard(wrap, 'Heart rate today', D.hrToday.err);
+  if (isPending(D.hrToday)) return loadingCard(wrap, hrTitle());
+  if (!D.hrToday.ok) return errCard(wrap, hrTitle(), D.hrToday.err);
   const pts = D.hrToday.v;
   if (!pts.length) {
     return makeCard(wrap, {
-      title: 'Heart rate today',
-      render: (b) => Charts.emptyNote(b, 'No heart-rate samples yet today.'),
+      title: hrTitle(),
+      render: (b) => Charts.emptyNote(b, (state.data.custom ? 'No heart-rate samples that day.' : 'No heart-rate samples yet today.')),
       table: () => ({ head: ['Time', 'bpm'], rows: [] }),
     });
   }
   const slotLabel = (slot) => `${String(Math.floor(slot / 60)).padStart(2, '0')}:${String(slot % 60).padStart(2, '0')}`;
+  // one slot per 5 minutes from midnight to the latest sample: missing
+  // samples stay empty (not squeezed out) and ticks sit on the hour
+  const bySlot = new Map(pts.map((p) => [p.slot, p.value]));
+  const grid = [];
+  for (let t = 0; t <= pts[pts.length - 1].slot; t += 5) grid.push(t);
+  const tickIdx = grid.map((t, i) => (t % 180 === 0 ? i : -1)).filter((i) => i >= 0);
+  // the day's highest single reading, marked on the chart at its 5-minute slot
+  const top = pts.reduce((a, p) => (p.max != null && (!a || p.max > a.max) ? p : a), null);
+  const peak = top ? { index: grid.indexOf(top.slot), value: top.max, label: `peak ${top.max}` } : null;
   makeCard(wrap, {
-    title: 'Heart rate today',
-    sub: '5-minute averages',
+    title: hrTitle(),
+    sub: `5-minute averages through ${slotLabel(grid[grid.length - 1])}`
+      + (top ? ` · peak ${top.max} bpm at ${slotLabel(top.maxMin)}` : '')
+      + ' · colours are fixed bands at 114 / 138 / 162 bpm',
     render: (body) => Charts.lineChart(body, {
-      labels: pts.map((p) => String(p.slot)),
-      tickLabels: pts.map((p) => slotLabel(p.slot)),
-      titleForIndex: (i) => slotLabel(pts[i].slot),
-      series: [{ name: 'Heart rate', color: css('--c-hr'), values: pts.map((p) => p.value) }],
-      unit: 'bpm', area: true, height: 200, endLabel: true, zones: HR_ZONES,
+      labels: grid.map(String),
+      tickLabels: grid.map(slotLabel),
+      tickIdx,
+      titleForIndex: (i) => slotLabel(grid[i]),
+      series: [{ name: 'Heart rate', color: css('--c-hr'), values: grid.map((t) => (bySlot.has(t) ? bySlot.get(t) : null)) }],
+      unit: 'bpm', area: true, height: 200, endLabel: true, zones: HR_ZONES, peak,
     }),
-    table: () => ({ head: ['Time', 'bpm'], rows: pts.map((p) => [slotLabel(p.slot), String(p.value)]) }),
+    table: () => ({ head: ['Time', 'avg bpm', 'max bpm'], rows: pts.map((p) => [slotLabel(p.slot), String(p.value), p.max != null ? String(p.max) : '']) }),
   });
 }
 
@@ -43,7 +59,8 @@ export function renderTrends() {
   wrap.textContent = '';
   const D = state.data;
   const endIso = D.todayIso;
-  const startIso = isoDate(addDays(parseIso(endIso), -(state.range - 1)));
+  // 0 = "All": everything loaded (90 days, or the whole custom range)
+  const startIso = state.range ? isoDate(addDays(parseIso(endIso), -(state.range - 1))) : D.startIso;
   const axis = axisDates(startIso, endIso);
   const css = (v) => `var(${v})`;
   const slice = (series) => series.filter((r) => r.date >= startIso);
@@ -91,7 +108,7 @@ export function renderTrends() {
       sub: 'minutes per night — tap a night for its hypnogram',
       legendItems: seriesDef,
       render: (b) => Charts.stackedColumns(b, {
-        data, series: seriesDef, fmt: hm,
+        data, series: seriesDef, fmt: hm, hoursAxis: true,
         onBarClick: (i) => { state.sleepNight = axis[i]; goDetail('sleep'); },
       }),
       table: () => ({
@@ -124,10 +141,10 @@ export function renderTrends() {
       detailKey: 'weight',
       render: (b) => Charts.lineChart(b, {
         labels: axis,
-        series: [{ name: 'Weight', color: css('--c-weight'), values: seriesOnAxis(axis, slice(D.weight.v)) }],
-        unit: 'kg', dots: true, area: true, fmt: (v) => Charts.fmtNum(v, 1), onBarClick: () => goDetail('weight'),
+        series: [{ name: 'Weight', color: css('--c-weight'), values: seriesOnAxis(axis, slice(convSeries(D.weight.v, U.weight))) }],
+        unit: U.weightUnit(), dots: true, area: true, fmt: (v) => Charts.fmtNum(v, 1), onBarClick: () => goDetail('weight'),
       }),
-      table: simpleTable(D.weight.v, 'kg', (v) => Charts.fmtNum(v, 1)),
+      table: simpleTable(convSeries(D.weight.v, U.weight), U.weightUnit(), (v) => Charts.fmtNum(v, 1)),
     });
   } else if (isPending(D.weight)) loadingCard(wrap, 'Weight');
   else errCard(wrap, 'Weight', D.weight.err);
@@ -225,9 +242,9 @@ export function renderTrends() {
       title: 'Heart rate zones',
       detailKey: 'hrzones',
       sub: 'minutes per zone, daily',
-      legendItems: HRZONE_SERIES,
+      legendItems: HRZONE_CHART_SERIES,
       render: (b) => Charts.stackedColumns(b, {
-        data: zoneData, series: HRZONE_SERIES, fmt: minFmt,
+        data: zoneData, series: HRZONE_CHART_SERIES, fmt: minFmt,
         onBarClick: () => goDetail('hrzones'),
       }),
       table: () => ({
@@ -243,11 +260,11 @@ export function renderTrends() {
       title: 'Distance',
       detailKey: 'distance',
       render: (b) => Charts.columnChart(b, {
-        data: columnData(D.distance.v),
-        color: css('--c-dist'), fmt: (v) => Charts.fmtNum(v, 1), unit: 'km',
+        data: columnData(convSeries(D.distance.v, U.dist)),
+        color: css('--c-dist'), fmt: (v) => Charts.fmtNum(v, 1), unit: U.distUnit(),
         onBarClick: () => goDetail('distance'),
       }),
-      table: simpleTable(D.distance.v, 'km', (v) => Charts.fmtNum(v, 2)),
+      table: simpleTable(convSeries(D.distance.v, U.dist), U.distUnit(), (v) => Charts.fmtNum(v, 2)),
     });
   }
 
@@ -296,7 +313,11 @@ export function renderTrends() {
 }
 
 export function renderAll() {
-  $('#today-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const D = state.data;
+  // with a custom range, the "today" section shows the range's last day
+  $('#today-title').textContent = D && D.custom ? 'Last day of range' : 'Today';
+  $('#today-date').textContent = (D && D.custom ? new Date(D.todayIso + 'T00:00:00') : new Date())
+    .toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', ...(D && D.custom ? { year: 'numeric' } : {}) });
   renderTiles();
   for (const job of sparkJobs.splice(0)) job();
   renderTodayCharts();

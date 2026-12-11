@@ -380,6 +380,7 @@ svg.viz-spark { display: block; max-width: 100%; }
 /* route map (Leaflet) */
 .map-box { width: 100%; border-radius: 14px; overflow: hidden; background: var(--pill-neutral-bg); }
 .map-box .leaflet-container { font: inherit; }
+.map-box.map-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
 /* Leaflet controls default to white — follow the app theme instead */
 .map-box.leaflet-container .leaflet-control-attribution { background: var(--surface); color: var(--muted); }
 .map-box.leaflet-container .leaflet-control-attribution a { color: var(--accent); }
@@ -388,6 +389,11 @@ svg.viz-spark { display: block; max-width: 100%; }
 /* progress ring sweep-in */
 .ring-arc { transition: stroke-dashoffset 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
 .ring-tip { transform-origin: 50% 50%; transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+/* very narrow phones: the theme button keeps its icon, drops the word */
+@media (max-width: 420px) {
+  #theme-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ring-arc, .ring-tip { transition: none; }
   .hero-dot { animation: none; }
@@ -500,6 +506,35 @@ svg.viz-spark { display: block; max-width: 100%; }
   .wo-metrics { gap: 10px; }
   .brand h1 { font-size: 16px; white-space: nowrap; }
   .brand-note { display: none; }
-  .topbar-inner { padding: 10px 14px 8px; }
+  .topbar-inner { padding: 10px 14px 8px; gap: 8px; }
+  .brand { min-width: 0; }
+  .brand h1 { overflow: hidden; text-overflow: ellipsis; }
+  .topbar-actions { gap: 6px; flex-shrink: 0; }
+  .ghost-btn { padding: 7px 11px; }
   .onboard-card { padding: 24px 22px 20px; margin: 2vh auto; }
 }
+
+/* status line when some data sources failed to load */
+.status-warn { color: var(--bad); cursor: help; }
+
+/* custom date range (header) */
+.range-menu { position: relative; }
+.range-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 20;
+  display: grid; gap: 10px; min-width: 240px; padding: 14px;
+  background: var(--surface); border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .14), 0 0 0 1px var(--border, rgba(0, 0, 0, .06));
+}
+.range-pop.hidden { display: none; }
+.range-pop label { display: grid; gap: 4px; font-size: 13px; color: var(--muted, inherit); }
+.range-pop input[type="date"] { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border, #ccc); background: var(--surface); color: inherit; }
+.range-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.range-pop .fineprint:empty { display: none; }
+
+.range-btn { display: inline-flex; align-items: center; gap: 6px; }
+.range-icon { flex: none; }
+.range-caret { font-size: 10px; opacity: .6; }
+
+.range-years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.year-chip { font: inherit; font-size: 13px; padding: 6px 0; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; }
+.year-chip:hover, .year-chip:focus-visible { background: var(--border); }

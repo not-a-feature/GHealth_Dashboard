@@ -1,5 +1,5 @@
 import { Charts } from '../../charts/index.js';
-import { downloadCsv } from '../util.js';
+import { downloadCsv, isoDate, addDays, parseIso } from '../util.js';
 import { goDetail } from './detail.js';
 
 const csvName = (title) => String(title || 'data')
@@ -127,12 +127,23 @@ export function seriesStats(series, fmt) {
   if (!vals.length) return [];
   const avg = (arr) => arr.reduce((a, b) => a + b.value, 0) / arr.length;
   const l = vals[vals.length - 1];
+  // calendar windows ending at the latest reading — not the last N readings,
+  // which for sparse data (weight) would stretch a "7-day avg" over weeks
+  const since = (days) => {
+    const from = isoDate(addDays(parseIso(l.date), -(days - 1)));
+    return vals.filter((r) => r.date >= from);
+  };
+  // Averages are over the days that have a reading; say how many when that's
+  // fewer than the window, so 1 weigh-in doesn't pose as a 30-day average.
+  const n = (arr, days) => (arr.length < days ? ` (${arr.length} reading${arr.length === 1 ? '' : 's'})` : '');
+  const w7 = since(7), w30 = since(30); // 90 = the dashboard's fetch range
+  const all = vals.length < 90 ? ` (${vals.length} reading${vals.length === 1 ? '' : 's'})` : '';
   return [
     { label: `latest (${Charts.shortDate(l.date)})`, value: fmt(l.value) },
-    { label: '7-day avg', value: fmt(avg(vals.slice(-7))) },
-    { label: '30-day avg', value: fmt(avg(vals.slice(-30))) },
-    { label: '90-day min', value: fmt(Math.min(...vals.map((r) => r.value))) },
-    { label: '90-day max', value: fmt(Math.max(...vals.map((r) => r.value))) },
+    { label: 'avg, last 7 days' + n(w7, 7), value: fmt(avg(w7)) },
+    { label: '30-day avg' + n(w30, 30), value: fmt(avg(w30)) },
+    { label: 'lowest recorded day' + all, value: fmt(Math.min(...vals.map((r) => r.value))) },
+    { label: 'highest recorded day' + all, value: fmt(Math.max(...vals.map((r) => r.value))) },
   ];
 }
 

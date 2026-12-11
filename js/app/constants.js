@@ -21,6 +21,8 @@ export const THEME_KEY = 'ghd_theme';
 export const OAUTH_KEY = 'ghd_oauth_pending';
 
 export const DAY_MS = 86400000;
+export const RANGE_KEY = 'ghd_range'; // custom {from, to} date range, if one is set
+export const MAX_RANGE_DAYS = 366;
 export const FETCH_DAYS = 89; // one rollup request must stay within the API's 90-day cap
 
 // Heart-rate zones (fixed bpm bands, rest → peak) used to color the intraday

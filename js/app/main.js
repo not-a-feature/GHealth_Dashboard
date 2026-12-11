@@ -1,8 +1,8 @@
 import { $, store } from './util.js';
-import { CFG_KEY, TOK_KEY, THEME_KEY, OAUTH_KEY, REDIRECT_URI } from './constants.js';
+import { CFG_KEY, TOK_KEY, THEME_KEY, OAUTH_KEY, REDIRECT_URI, RANGE_KEY, MAX_RANGE_DAYS } from './constants.js';
 import { show, banner, applyTheme } from './ui.js';
 import { signIn, exchangeCode, signOut } from './oauth.js';
-import { state, loadData } from './state.js';
+import { state, loadData, customRange } from './state.js';
 import { navFlag } from './nav-state.js';
 import { route, showDetailPage, METRIC_DETAILS } from './render/detail.js';
 import { showWorkoutPage, wireWorkoutFilters } from './render/workouts.js';
@@ -98,12 +98,83 @@ $('#btn-back').addEventListener('click', () => {
 });
 $('#btn-refresh').addEventListener('click', () => showDashboard());
 wireWorkoutFilters();
+// ---------- custom date range (header) ----------
+function syncRangeButton() {
+  const r = customRange();
+  const f = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  $('#range-label').textContent = r ? `${f(r.from)} – ${f(r.to)}` : 'Last 90 days';
+}
+function setRangeOpen(open) {
+  $('#range-form').classList.toggle('hidden', !open);
+  $('#btn-range').setAttribute('aria-expanded', String(open));
+  if (open) {
+    const r = customRange();
+    const today = new Date().toISOString().slice(0, 10);
+    $('#range-to').max = $('#range-from').max = today;
+    if (r) { $('#range-from').value = r.from; $('#range-to').value = r.to; }
+    $('#range-err').textContent = '';
+    $('#range-from').focus();
+  }
+}
+$('#btn-range').addEventListener('click', () => setRangeOpen($('#range-form').classList.contains('hidden')));
+for (const id of ['#range-from', '#range-to']) $(id).addEventListener('input', () => { $('#range-err').textContent = ''; });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') setRangeOpen(false); });
+document.addEventListener('click', (ev) => { if (!ev.target.closest('#range-menu')) setRangeOpen(false); });
+// one-click whole years (this year runs to today), newest first
+{
+  const now = new Date();
+  for (let y = now.getFullYear(); y >= now.getFullYear() - 7; y--) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'year-chip'; b.textContent = String(y);
+    b.addEventListener('click', () => {
+      $('#range-from').value = `${y}-01-01`;
+      $('#range-to').value = y === now.getFullYear()
+        ? `${y}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        : `${y}-12-31`;
+      $('#range-form').requestSubmit();
+    });
+    $('#range-years').appendChild(b);
+  }
+}
+$('#range-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const from = $('#range-from').value, to = $('#range-to').value;
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+  const err = !from || !to ? 'Pick both dates.'
+    : from > to ? '"From" is after "To".'
+    : to > todayIso ? '"To" can\'t be in the future.'
+    : days > MAX_RANGE_DAYS ? `Pick at most ${MAX_RANGE_DAYS} days.` : '';
+  if (err) { $('#range-err').textContent = err; return; }
+  store.set(RANGE_KEY, { from, to });
+  setRangeOpen(false);
+  syncRangeButton();
+  location.hash = '';
+  showDashboard();
+});
+$('#range-reset').addEventListener('click', () => {
+  localStorage.removeItem(RANGE_KEY);
+  setRangeOpen(false);
+  syncRangeButton();
+  location.hash = '';
+  showDashboard();
+});
+syncRangeButton();
+
 $('#range-picker').addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-days]');
   if (!btn) return;
   state.range = Number(btn.dataset.days);
   for (const b of $('#range-picker').children) b.classList.toggle('active', b === btn);
   if (state.data) { renderTrends(); }
+});
+
+// units changed: redraw the dashboard, and the open detail/workout page if any
+document.addEventListener('ghd:units', () => {
+  if (!state.data) return;
+  renderAll();
+  if (location.hash.length > 1) route();
 });
 
 // ---------- boot ----------

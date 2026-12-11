@@ -39,16 +39,23 @@ async function tokenCall(form, revoke = false) {
   try { j = await r.json(); } catch { /* revoke returns empty */ }
   if (!r.ok) {
     const msg = (j.error_description || (j.error && j.error.message) || j.error || `HTTP ${r.status}`);
-    throw new Error('Google sign-in failed: ' + msg);
+    const err = new Error('Google sign-in failed: ' + msg);
+    err.status = r.status;
+    err.oauthError = typeof j.error === 'string' ? j.error : null; // e.g. 'invalid_grant'
+    throw err;
   }
   return j;
 }
 
-function saveTokens(j) {
-  const prev = store.get(TOK_KEY) || {};
+// forRefreshToken: this result came from refreshing that token. Save it only
+// if that is still the session on record: a refresh finishing after sign-out,
+// or after signing in again (maybe as someone else), must not touch it.
+function saveTokens(j, { forRefreshToken } = {}) {
+  const prev = store.get(TOK_KEY);
+  if (forRefreshToken !== undefined && (!prev || prev.refresh_token !== forRefreshToken)) return;
   store.set(TOK_KEY, {
     access_token: j.access_token,
-    refresh_token: j.refresh_token || prev.refresh_token,
+    refresh_token: j.refresh_token || (prev && prev.refresh_token),
     expires_at: Date.now() + Math.max(60, (j.expires_in || 3600) - 120) * 1000,
   });
 }
@@ -80,10 +87,17 @@ export async function refreshTokens() {
     };
     if (cfg.clientSecret) form.client_secret = cfg.clientSecret;
     try {
-      saveTokens(await tokenCall(form));
+      saveTokens(await tokenCall(form), { forRefreshToken: tok.refresh_token });
     } catch (e) {
-      store.del(TOK_KEY); // refresh token expired/revoked — require a fresh sign-in
-      throw new Error('Your Google session has expired — please sign in again.');
+      // Only Google saying the refresh token is dead (expired, revoked, or the
+      // 7-day Testing-mode limit) ends the session. Being offline, a timeout or
+      // a 5xx must not throw away a still-valid token.
+      if (e.oauthError === 'invalid_grant') {
+        const cur = store.get(TOK_KEY);
+        if (cur && cur.refresh_token === tok.refresh_token) store.del(TOK_KEY); // only the dead session
+        throw new Error('Your Google session has expired — please sign in again.');
+      }
+      throw new Error(`Couldn't refresh your Google session (${e.message}). Check your connection and press Refresh.`);
     } finally {
       refreshing = null;
     }
@@ -100,10 +114,27 @@ export async function ensureToken() {
 
 export async function signOut() {
   const tok = store.get(TOK_KEY);
-  if (tok && tok.refresh_token) {
-    try { await tokenCall({ token: tok.refresh_token }, true); } catch { /* best effort */ }
-  }
+  // clear local data first, so a slow or hung revoke can't delay it
   store.del(TOK_KEY);
   store.del(CACHE_KEY);
-  show('view-signin');
+  if (tok && tok.refresh_token) {
+    // best effort, bounded: keepalive lets it finish after the reload
+    await Promise.race([
+      fetch(REVOKE_URL, {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: tok.refresh_token }).toString(),
+      }).catch(() => {}),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]);
+  }
+  // Reload instead of just switching views: that drops the health data held
+  // in memory and the rendered DOM, and cancels loads still in flight (which
+  // could otherwise re-render the dashboard or re-fill the cache).
+  location.replace(location.pathname);
 }
+
+// Signed out in another tab: drop this tab's in-memory data too.
+window.addEventListener('storage', (ev) => {
+  if (ev.key === TOK_KEY && ev.newValue === null && ev.oldValue) location.replace(location.pathname);
+});

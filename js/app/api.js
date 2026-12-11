@@ -3,7 +3,38 @@ import { ensureToken, refreshTokens } from './oauth.js';
 import { API_BASE, TOK_KEY } from './constants.js';
 
 // ---------- Google Health API ----------
-export async function gh(path, { method = 'GET', body } = {}) {
+// The API has a per-minute, per-user request quota. A long custom range turns
+// into hundreds of requests, so run at most MAX_INFLIGHT at a time and, on a
+// 429 / RESOURCE_EXHAUSTED, wait (Retry-After, else growing backoff that
+// outlasts the one-minute window) and try again.
+const MAX_INFLIGHT = 4;
+let inflight = 0;
+const waiting = [];
+async function slot(fn) {
+  if (inflight >= MAX_INFLIGHT) await new Promise((res) => waiting.push(res));
+  inflight++;
+  try { return await fn(); } finally {
+    inflight--;
+    const next = waiting.shift();
+    if (next) next();
+  }
+}
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+const BACKOFF_MS = [5000, 15000, 30000, 60000];
+const isQuota = (e) => e.status === 429 || /quota exceeded|RESOURCE_EXHAUSTED/i.test(e.message || '');
+
+export async function gh(path, opts = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await slot(() => ghOnce(path, opts));
+    } catch (e) {
+      if (!isQuota(e) || attempt >= BACKOFF_MS.length) throw e;
+      await sleep(e.retryAfterMs || BACKOFF_MS[attempt]);
+    }
+  }
+}
+
+async function ghOnce(path, { method = 'GET', body } = {}) {
   let token = await ensureToken();
   const doFetch = () => fetch(API_BASE + path, {
     method,
@@ -24,6 +55,8 @@ export async function gh(path, { method = 'GET', body } = {}) {
     const msg = (j.error && (j.error.message || j.error.status)) || `HTTP ${r.status}`;
     const err = new Error(msg);
     err.status = r.status;
+    const ra = Number(r.headers.get('Retry-After'));
+    if (ra > 0) err.retryAfterMs = Math.min(ra, 90) * 1000;
     throw err;
   }
   return j;
@@ -70,6 +103,8 @@ export async function listPoints(dataType, filters, { pageSize = 1000, maxPages 
     token = page.nextPageToken;
     pages++;
   }
+  // more pages existed than we fetched: callers can say the list is partial
+  if (token) out.truncated = true;
   return out;
 }
 
@@ -123,6 +158,15 @@ function pickValue(obj, preferred = []) {
   return null;
 }
 
+// ActiveZoneMinutesRollupValue has no total: earned minutes are split across
+// three zone sums (int64 strings). Taking "the first numeric field" counted
+// only one zone, e.g. 20 of 45 earned minutes.
+const AZM_FIELDS = ['sumInFatBurnHeartZone', 'sumInCardioHeartZone', 'sumInPeakHeartZone'];
+function azmTotal(v) {
+  if (!AZM_FIELDS.some((f) => isNumLike(v[f]))) return pickValue(v, ['activeZoneMinutesSum']); // unknown shape
+  return AZM_FIELDS.reduce((a, f) => a + (isNumLike(v[f]) ? Number(v[f]) : 0), 0);
+}
+
 export function rollupToSeries(points) {
   const out = [];
   for (const p of points) {
@@ -132,7 +176,9 @@ export function rollupToSeries(points) {
     for (const [k, v] of Object.entries(p)) {
       if (['civilStartTime', 'civilEndTime', 'dataSourceFamily'].includes(k)) continue;
       if (v && typeof v === 'object') {
-        value = pickValue(v, ['countSum', 'kcalSum', 'minutesSum', 'activeZoneMinutesSum', 'millimetersSum', 'bpmAvg']);
+        value = k === 'activeZoneMinutes'
+          ? azmTotal(v)
+          : pickValue(v, ['countSum', 'kcalSum', 'minutesSum', 'activeZoneMinutesSum', 'millimetersSum', 'bpmAvg']);
         break;
       }
     }
@@ -141,14 +187,17 @@ export function rollupToSeries(points) {
   return out.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-export function dailyTypeToSeries(points, preferred) {
+// strict: only the named fields count — never "any numeric field", which for
+// HRV could silently swap in deep-sleep RMSSD or entropy.
+export function dailyTypeToSeries(points, preferred, { strict = false } = {}) {
   const out = [];
   for (const p of points) {
     const u = unionOf(p);
     if (!u) continue;
     const date = civilToIso(u.date);
     if (!date) continue;
-    const value = pickValue(u, preferred);
+    const hit = preferred.find((k) => isNumLike(u[k]));
+    const value = hit ? Number(u[hit]) : (strict ? null : pickValue(u, preferred));
     if (value != null) out.push({ date, value });
   }
   const byDate = new Map(out.map((r) => [r.date, r]));

@@ -1,12 +1,13 @@
 import { E, M, frame, drawYAxis, xTickIndexes, roundedTopBar, emptyNote, makeTip, tipTitle, tipRow, compact, shortDate, longDate, yScale } from './core.js';
 
 // data: [{date, value}]; color: CSS color/var; fmt: value formatter
-export function columnChart(container, { data, color, height = 210, fmt = compact, unit = '', xFmt = shortDate, titleFmt = longDate, onBarClick }) {
+// axisFmt: optional shorter formatter for the y-axis ticks (default: fmt)
+export function columnChart(container, { data, color, height = 210, fmt = compact, axisFmt, unit = '', xFmt = shortDate, titleFmt = longDate, onBarClick }) {
   if (!data || !data.some((d) => d.value != null)) return emptyNote(container);
   const { svg, pw, ph } = frame(container, height);
   const tip = makeTip(container);
   const scale = yScale(data.map((d) => d.value), { zeroBase: true });
-  drawYAxis(svg, scale, ph, pw, fmt);
+  drawYAxis(svg, scale, ph, pw, axisFmt || fmt);
 
   const n = data.length;
   const band = pw / n;
